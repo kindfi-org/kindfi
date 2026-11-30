@@ -66,7 +66,7 @@ export function ProjectManageCommandCenter({
 	)
 
 	return (
-		<header className="sticky top-0 z-20 -mx-4 bg-background/95 px-4 py-4 shadow-[0_1px_0_0_hsl(var(--border))] backdrop-blur supports-[backdrop-filter]:bg-background/80 md:-mx-6 md:px-6">
+		<header className="sticky top-16 sm:top-[4.5rem] z-20 -mx-4 bg-background px-4 py-4 shadow-[0_1px_0_0_hsl(var(--border))] md:-mx-6 md:px-6">
 			{adminBackLink ? (
 				<Link
 					href={adminBackLink}
@@ -92,7 +92,7 @@ export function ProjectManageCommandCenter({
 						<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 							<Link
 								href={`/projects/${slug}`}
-								className="truncate text-lg font-semibold text-foreground hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded"
+								className="truncate text-lg font-semibold text-foreground hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded"
 							>
 								{project.title}
 							</Link>
@@ -145,7 +145,7 @@ export function ProjectManageCommandCenter({
 					asChild
 					variant="outline"
 					size="sm"
-					className="shrink-0 w-full sm:w-auto focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+					className="shrink-0 w-full sm:w-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 				>
 					<Link href={`/projects/${slug}`}>
 						View public page
@@ -169,9 +169,9 @@ export function ProjectManageCommandCenter({
 								key={section.key}
 								href={url}
 								className={cn(
-									'flex items-center gap-2 whitespace-nowrap px-3 py-3 text-sm font-medium border-b-2 -mb-px transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-t sm:px-4',
+									'flex items-center gap-2 whitespace-nowrap px-3 py-3 text-sm font-medium border-b-2 -mb-px transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-t sm:px-4',
 									isActive
-										? 'border-blue-600 text-blue-700 bg-blue-50/50 dark:text-blue-400 dark:bg-blue-950/30'
+										? 'border-primary text-primary bg-accent'
 										: 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50',
 								)}
 								aria-current={isActive ? 'page' : undefined}

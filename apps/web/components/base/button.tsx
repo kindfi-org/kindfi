@@ -22,12 +22,12 @@ const buttonVariants = cva(
 		variants: {
 			/** Defines different button visual styles */
 			variant: {
-				default: 'text-blue-700',
+				default: 'text-primary hover:bg-accent/65',
 				destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
 				outline:
-					'border border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground',
+					'border border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground',
 				secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-				ghost: 'hover:gradient-border-btn',
+				ghost: 'hover:bg-accent hover:text-accent-foreground',
 				link: 'text-primary underline-offset-4 hover:underline',
 				'primary-gradient': 'gradient-btn text-white',
 			},
@@ -118,28 +118,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 	) => {
 		const Comp = asChild ? Slot : 'button'
 
-		// Determine if button content is empty or only contains icons
-		const hasTextContent = React.Children.toArray(children).some(
-			(child) => typeof child === 'string' || typeof child === 'number',
-		)
-
-		// Use the iconOnly prop or determine it based on the presence of text content
-		const isIconOnly = iconOnly || (!hasTextContent && (startIcon || endIcon || children))
-
-		// Warning for icon-only buttons without aria-label in development
-		// if (appConfig.env.nodeEnv !== 'production' && isIconOnly && !ariaLabel) {
-
-		// 		`Accessibility error: Icon-only Button must have an aria-label to describe its purpose. Component: ${Button.displayName}`,
-		// 	)
-		// }
-
 		// Generate props based on component state
 		const buttonProps: React.ButtonHTMLAttributes<HTMLButtonElement> & {
 			role?: string
 		} = {
 			role: isLink ? 'link' : undefined,
-			'aria-label': ariaLabel || (isIconOnly ? String(children) : 'Button'),
-			title: ariaLabel || (typeof children === 'string' ? children : 'Button'),
+			...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
+			...(iconOnly && ariaLabel ? { title: ariaLabel } : {}),
 			...(process.env.NODE_ENV !== 'production' &&
 				isLink &&
 				!('href' in props) && {

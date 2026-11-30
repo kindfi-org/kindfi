@@ -1,7 +1,6 @@
 /** biome-ignore-all lint/a11y/useAriaPropsSupportedByRole:any */
 'use client'
 
-import { motion } from 'framer-motion'
 import Image from 'next/image'
 import Link from 'next/link'
 import {
@@ -12,7 +11,6 @@ import {
 } from '~/components/sections/projects/shared'
 import { useProjectFundingDisplay } from '~/hooks/projects/use-project-funding-display'
 import { useProjectReleasedDisplay } from '~/hooks/projects/use-project-released-display'
-import { cardHover, progressBarAnimation } from '~/lib/constants/animations'
 import { useI18n } from '~/lib/i18n'
 import type { Project } from '~/lib/types/project'
 
@@ -21,7 +19,7 @@ interface ProjectCardListProps {
 }
 
 export function ProjectCardList({ project }: ProjectCardListProps) {
-	const { t } = useI18n()
+	const { t, language } = useI18n()
 	const { displayRaised, progressPercent, formatCurrency } = useProjectFundingDisplay({
 		escrowContractAddress: project.escrowContractAddress,
 		escrowType: project.escrowType,
@@ -43,16 +41,13 @@ export function ProjectCardList({ project }: ProjectCardListProps) {
 	return (
 		<Link
 			href={`/projects/${project.slug}`}
-			className="long-list-item-compact h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-lg"
+			className="long-list-item-compact block h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-lg"
 		>
-			<motion.article
-				className="flex h-full flex-row overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-200/80 hover:shadow-md"
-				whileHover={cardHover}
-			>
+			<article className="flex h-full flex-row overflow-hidden rounded-lg border bg-card transition-colors hover:border-primary">
 				<div className="relative w-1/4 min-w-[100px] max-w-[180px] overflow-hidden">
 					<Image
 						src={project.image || '/images/placeholder.png'}
-						alt={`${project.title} project thumbnail`}
+						alt=""
 						fill
 						className="object-cover"
 						sizes="(max-width: 768px) 100vw, 180px"
@@ -61,9 +56,9 @@ export function ProjectCardList({ project }: ProjectCardListProps) {
 				</div>
 
 				{/* Content section */}
-				<div className="flex flex-col flex-grow p-3 sm:p-4 md:p-5">
+				<div className="flex min-w-0 flex-col flex-grow p-3 sm:p-4 md:p-5">
 					<div className="flex flex-col gap-2 mb-2 md:flex-row md:justify-between md:items-start">
-						<h3 className="text-base font-bold sm:text-lg md:text-xl line-clamp-1">
+						<h3 className="field-display line-clamp-2 text-2xl leading-none md:text-3xl">
 							{project.title}
 						</h3>
 						<div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5">
@@ -80,7 +75,7 @@ export function ProjectCardList({ project }: ProjectCardListProps) {
 
 					<div className="mt-auto space-y-2 sm:space-y-3">
 						<div
-							className="w-full bg-gray-100 rounded-full h-1.5 sm:h-2"
+							className="w-full bg-muted rounded-full h-1.5 sm:h-2"
 							role="progressbar"
 							aria-valuenow={barProgressPercent}
 							aria-valuemin={0}
@@ -90,16 +85,13 @@ export function ProjectCardList({ project }: ProjectCardListProps) {
 								isLoadingProgress ? 'Loading funding progress' : `${barProgressPercent}% funded`
 							}
 						>
-							<motion.div
+							<div
 								className="h-full rounded-full gradient-progress"
-								custom={barProgressPercent}
-								variants={progressBarAnimation}
-								initial="initial"
-								animate="animate"
+								style={{ width: `${barProgressPercent}%` }}
 							/>
 						</div>
 
-						<div className="flex justify-between text-xs text-gray-500 sm:text-sm tabular-nums">
+						<div className="flex justify-between text-xs text-muted-foreground sm:text-sm tabular-nums">
 							<span>
 								{displayRaised === null
 									? '…'
@@ -115,36 +107,40 @@ export function ProjectCardList({ project }: ProjectCardListProps) {
 							className="mt-2"
 						/>
 
-						<div className="grid grid-cols-3 gap-1 sm:gap-2 tabular-nums">
-							<div className="text-center">
+						<div className="grid grid-cols-3 gap-1 border-t pt-2 tabular-nums sm:gap-2">
+							<div className="min-w-0 break-words text-left">
 								<p className="text-xs font-bold sm:text-sm">
-									{new Intl.NumberFormat(undefined, {
+									{new Intl.NumberFormat(language, {
 										style: 'currency',
 										currency: 'USD',
 										maximumFractionDigits: 0,
 									}).format(project.goal)}
 								</p>
-								<p className="text-[10px] text-gray-500 sm:text-xs">{t('projects.goal')}</p>
+								<p className="text-[10px] text-muted-foreground sm:text-xs">{t('projects.goal')}</p>
 							</div>
-							<div className="text-center">
+							<div className="min-w-0 break-words text-left">
 								<p className="text-xs font-bold sm:text-sm">{project.investors}</p>
-								<p className="text-[10px] text-gray-500 sm:text-xs">{t('projects.supporters')}</p>
+								<p className="text-[10px] text-muted-foreground sm:text-xs">
+									{t('projects.supporters')}
+								</p>
 							</div>
-							<div className="text-center">
+							<div className="min-w-0 break-words text-left">
 								<p className="text-xs font-bold sm:text-sm">
-									{new Intl.NumberFormat(undefined, {
+									{new Intl.NumberFormat(language, {
 										style: 'currency',
 										currency: 'USD',
 										maximumFractionDigits: 0,
 									}).format(project.minInvestment)}
 								</p>
-								<p className="text-[10px] text-gray-500 sm:text-xs">{t('projects.minDonation')}</p>
+								<p className="text-[10px] text-muted-foreground sm:text-xs">
+									{t('projects.minDonation')}
+								</p>
 							</div>
 						</div>
 						<ProjectTagList tags={project.tags} />
 					</div>
 				</div>
-			</motion.article>
+			</article>
 		</Link>
 	)
 }

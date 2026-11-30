@@ -1,4 +1,6 @@
 export const common = {
+	pageNotFound: 'Page not found',
+	pageNotFoundDescription: 'Check the address or explore projects to find your way back.',
 	loading: 'Loading...',
 	error: 'Error',
 	success: 'Success',

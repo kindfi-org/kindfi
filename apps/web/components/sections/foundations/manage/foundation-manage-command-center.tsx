@@ -40,13 +40,13 @@ export function FoundationManageCommandCenter({
 	const basePath = `/foundations/${slug}/manage`
 
 	return (
-		<header className="sticky top-0 z-20 -mx-4 -mt-4 bg-background/95 px-4 py-4 shadow-[0_1px_0_0_hsl(var(--border))] backdrop-blur supports-[backdrop-filter]:bg-background/80 md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+		<header className="sticky top-16 sm:top-[4.5rem] z-20 -mx-4 -mt-4 bg-background px-4 py-4 shadow-[0_1px_0_0_hsl(var(--border))] md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
 			{/* Title row: foundation name + Manage badge + View foundation */}
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<div className="flex min-w-0 flex-wrap items-center gap-2">
 					<Link
 						href={`/foundations/${slug}`}
-						className="text-lg font-semibold text-foreground hover:text-purple-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2 rounded"
+						className="text-lg font-semibold text-foreground hover:text-purple-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded"
 					>
 						{foundationName ?? 'Foundation'}
 					</Link>
@@ -61,7 +61,7 @@ export function FoundationManageCommandCenter({
 					asChild
 					variant="outline"
 					size="sm"
-					className="shrink-0 w-full sm:w-auto focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2"
+					className="shrink-0 w-full sm:w-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 				>
 					<Link href={`/foundations/${slug}`}>
 						View foundation
@@ -84,9 +84,9 @@ export function FoundationManageCommandCenter({
 							key={section.key}
 							href={url}
 							className={cn(
-								'flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2 rounded-t',
+								'flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-t',
 								isActive
-									? 'border-purple-600 text-purple-700 bg-purple-50/50'
+									? 'border-primary text-primary bg-accent'
 									: 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50',
 							)}
 							aria-current={isActive ? 'page' : undefined}

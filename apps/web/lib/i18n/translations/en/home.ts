@@ -1,4 +1,36 @@
 export const home = {
+	launchRegion: 'Community-led crowdfunding in Latin America',
+	launchHeadlineLead: 'Give to the work.',
+	launchHeadlineEnd: 'See what grows.',
+	launchDescription:
+		'Support locally led projects across Latin America and follow what your contribution makes possible, milestone by milestone.',
+	launchBrowse: 'Explore projects',
+	launchStart: 'Start a campaign',
+	launchPhotoAlt: 'An artisan working with colorful woven textiles',
+	launchPhotoCaption: 'Local knowledge. Community-led work.',
+	launchCauses: 'Find a cause you care about',
+	launchEducation: 'Education',
+	launchEnvironment: 'Nature',
+	launchCommunity: 'Community service',
+	launchFeatured: 'Projects to explore',
+	launchFeaturedDescription: 'See what teams are building and where your support can help.',
+	launchNoProjects: 'There are no featured projects yet. Check the directory for new listings.',
+	launchHow: 'Follow the work your donation funds',
+	launchHowDescription:
+		'KindFi ties funding to project milestones. You can see what a team plans to do and follow its progress after you give.',
+	launchAbout: 'About KindFi',
+	launchStepFind: 'Find a project',
+	launchStepFindDescription:
+		'Read the plan, meet the organizers, and see what they need to get done.',
+	launchStepGive: 'Make a contribution',
+	launchStepGiveDescription:
+		'Give to a campaign that is accepting donations. Funds are held in escrow on Stellar.',
+	launchStepFollow: 'See what gets done',
+	launchStepFollowDescription:
+		'Follow updates and see when funds are released as milestones are approved.',
+	launchOrganizers: 'Raise funds for your community',
+	launchOrganizersDescription:
+		'Set a funding goal, break the work into milestones, and show supporters what their donations will help you do.',
 	heroEyebrow: 'Crowdfunding for LATAM NGOs',
 	heroPainStatement:
 		'NGOs across Latin America carry urgent, life-changing work on fragile funding. Donors want to help — but too often, they never know if their support truly arrives.',

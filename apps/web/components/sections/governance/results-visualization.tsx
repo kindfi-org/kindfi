@@ -1,6 +1,5 @@
 'use client'
 
-import { motion } from 'framer-motion'
 import { BarChart3, Heart, MinusCircle, Trophy, Users } from 'lucide-react'
 import { Badge } from '~/components/base/badge'
 import type { GovernanceRound } from '~/lib/governance/types'
@@ -42,11 +41,11 @@ export function ResultsVisualization({
 	const fundAmount = Number(round.total_fund_amount || fundBalance || 0)
 
 	return (
-		<div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white/90 shadow-sm shadow-slate-200/50">
-			<div className="border-b border-slate-100 px-6 py-5 sm:px-7">
+		<div className="overflow-hidden rounded-lg border bg-card">
+			<div className="border-b border-border px-6 py-5 sm:px-7">
 				<div className="flex flex-wrap items-center justify-between gap-3">
-					<h4 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-						<BarChart3 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+					<h4 className="flex items-center gap-2 story-subheading !text-2xl">
+						<BarChart3 className="h-4 w-4 text-primary" aria-hidden="true" />
 						{isEnded ? t('governancePage.finalResults') : t('governancePage.liveStandings')}
 					</h4>
 					<div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -57,7 +56,7 @@ export function ResultsVisualization({
 						{fundAmount > 0 ? (
 							<Badge
 								variant="outline"
-								className="border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-800"
+								className="border-border bg-accent text-xs font-medium text-primary"
 							>
 								{fundAmount.toLocaleString('en-US', {
 									maximumFractionDigits: 2,
@@ -71,19 +70,17 @@ export function ResultsVisualization({
 
 			<div className="space-y-5 px-6 py-5 sm:px-7">
 				{isEnded && winner && hasVotes ? (
-					<div className="flex items-center gap-3 rounded-2xl border border-amber-200/70 bg-gradient-to-r from-amber-50 via-white to-yellow-50 p-4">
-						<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100">
-							<Trophy className="h-5 w-5 text-amber-700" aria-hidden="true" />
+					<div className="flex items-center gap-3 rounded-lg border bg-[var(--field-lime)] p-4">
+						<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-card">
+							<Trophy className="h-5 w-5 text-primary" aria-hidden="true" />
 						</div>
 						<div className="min-w-0 flex-1">
-							<p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-700">
-								{t('governancePage.winnerLabel')}
-							</p>
-							<p className="truncate text-sm font-semibold text-slate-900">{winner.title}</p>
+							<p className="text-xs font-semibold">{t('governancePage.winnerLabel')}</p>
+							<p className="truncate text-sm font-semibold text-foreground">{winner.title}</p>
 							{fundAmount > 0 ? (
 								<p className="mt-0.5 text-xs text-muted-foreground">
 									{t('governancePage.allocatedLabel')}{' '}
-									<span className="font-semibold text-slate-900">
+									<span className="font-semibold text-foreground">
 										{fundAmount.toLocaleString('en-US', {
 											maximumFractionDigits: 2,
 										})}{' '}
@@ -117,7 +114,7 @@ export function ResultsVisualization({
 											<span
 												className={cn(
 													'w-5 text-center text-xs font-semibold tabular-nums',
-													isTop ? 'text-amber-600' : 'text-muted-foreground',
+													isTop ? 'text-primary' : 'text-muted-foreground',
 												)}
 											>
 												{isTop && hasVotes ? (
@@ -126,11 +123,11 @@ export function ResultsVisualization({
 													`#${i + 1}`
 												)}
 											</span>
-											<span className="truncate font-medium text-slate-900">{opt.title}</span>
+											<span className="truncate font-medium text-foreground">{opt.title}</span>
 											{opt.user_voted ? (
 												<Badge
 													variant="outline"
-													className="h-4 shrink-0 border-emerald-200 bg-emerald-50 px-1 py-0 text-[10px] text-emerald-800"
+													className="h-4 shrink-0 border-border bg-accent px-1 py-0 text-[10px] text-primary"
 												>
 													{t('governancePage.youLabel')}
 												</Badge>
@@ -145,33 +142,25 @@ export function ResultsVisualization({
 													{round.fund_currency}
 												</span>
 											) : null}
-											<span className="w-10 text-right text-sm font-bold tabular-nums text-slate-900">
+											<span className="w-10 text-right text-sm font-bold tabular-nums text-foreground">
 												{pct}%
 											</span>
 										</div>
 									</div>
 
-									<div className="h-3 overflow-hidden rounded-full bg-slate-100">
-										<motion.div
+									<div className="h-3 overflow-hidden rounded-full bg-muted">
+										<div
 											className={cn(
-												'h-full rounded-full',
-												isTop && hasVotes
-													? 'bg-gradient-to-r from-amber-400 to-amber-500'
-													: 'bg-gradient-to-r from-emerald-400 to-emerald-600',
+												'h-full rounded-full motion-safe:transition-[width]',
+												isTop && hasVotes ? 'bg-[var(--field-plum)]' : 'bg-primary/60',
 											)}
-											initial={{ width: 0 }}
-											animate={{ width: `${pct}%` }}
-											transition={{
-												duration: 0.8,
-												ease: 'easeOut',
-												delay: i * 0.1,
-											}}
+											style={{ width: `${pct}%` }}
 										/>
 									</div>
 
 									<div className="flex items-center gap-3 text-xs text-muted-foreground">
 										<span className="inline-flex items-center gap-1 tabular-nums">
-											<Heart className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+											<Heart className="h-3 w-3 text-primary" aria-hidden="true" />
 											{upW}
 										</span>
 										<span className="inline-flex items-center gap-1 tabular-nums">
@@ -186,7 +175,7 @@ export function ResultsVisualization({
 				) : null}
 
 				{isActive && hasVotes && fundAmount > 0 ? (
-					<p className="border-t border-slate-100 pt-3 text-center text-xs text-muted-foreground">
+					<p className="border-t border-border pt-3 text-center text-xs text-muted-foreground">
 						{t('governancePage.projectedAllocationNote')}
 					</p>
 				) : null}

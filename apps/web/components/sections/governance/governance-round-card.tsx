@@ -1,7 +1,6 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
 import { Calendar, Clock, ExternalLink, Loader2, Users, Vote } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import { Badge } from '~/components/base/badge'
@@ -20,12 +19,12 @@ interface GovernanceRoundCardProps {
 
 const STATUS_STYLES = {
 	upcoming: {
-		className: 'border-sky-200 bg-sky-50 text-sky-700',
-		dot: 'bg-sky-400',
+		className: 'border-border bg-accent text-primary',
+		dot: 'bg-primary',
 	},
 	active: {
-		className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-		dot: 'bg-emerald-500 animate-pulse',
+		className: 'border-border bg-[var(--field-lime)] text-foreground',
+		dot: 'bg-primary',
 	},
 	ended: {
 		className: 'border-slate-200 bg-slate-50 text-slate-600',
@@ -83,9 +82,9 @@ export function GovernanceRoundCard({ roundId, fundBalance }: GovernanceRoundCar
 
 	if (roundLoading) {
 		return (
-			<div className="rounded-2xl border border-slate-200/70 bg-white/90 p-16 shadow-sm">
+			<div className="rounded-lg border bg-card p-12">
 				<div className="flex items-center justify-center">
-					<Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+					<Loader2 className="h-5 w-5 motion-safe:animate-spin text-primary" />
 				</div>
 			</div>
 		)
@@ -118,20 +117,13 @@ export function GovernanceRoundCard({ roundId, fundBalance }: GovernanceRoundCar
 	const totalVoters = options.reduce((sum, o) => sum + (o.upvotes ?? 0) + (o.downvotes ?? 0), 0)
 
 	return (
-		<motion.div
-			initial={{ opacity: 0, y: 12 }}
-			animate={{ opacity: 1, y: 0 }}
-			transition={{ duration: 0.3 }}
-			className="space-y-4"
-		>
-			<div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white/90 shadow-sm shadow-slate-200/50">
-				<div className="border-b border-slate-100 px-6 py-5 sm:px-7">
+		<article className="space-y-4">
+			<div className="overflow-hidden rounded-lg border bg-card">
+				<div className="border-b border-border px-6 py-5 sm:px-7">
 					<div className="flex items-start justify-between gap-3">
 						<div className="min-w-0 space-y-2">
 							<div className="flex flex-wrap items-center gap-2">
-								<h3 className="text-xl font-bold leading-tight text-slate-900 sm:text-2xl">
-									{round.title}
-								</h3>
+								<h3 className="story-subheading">{round.title}</h3>
 								<Badge
 									variant="outline"
 									className={cn('shrink-0 gap-1.5 font-medium', statusStyles.className)}
@@ -172,7 +164,7 @@ export function GovernanceRoundCard({ roundId, fundBalance }: GovernanceRoundCar
 							{t('governancePage.votesCount').replace('{count}', String(totalVoters))}
 						</span>
 						{round.total_fund_amount > 0 ? (
-							<span className="font-semibold text-slate-900">
+							<span className="font-semibold text-foreground">
 								{Number(round.total_fund_amount).toLocaleString('en-US', {
 									maximumFractionDigits: 2,
 								})}{' '}
@@ -184,7 +176,7 @@ export function GovernanceRoundCard({ roundId, fundBalance }: GovernanceRoundCar
 								href={getStellarExplorerUrl(contractAddress)}
 								target="_blank"
 								rel="noopener noreferrer"
-								className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline"
+								className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
 							>
 								{t('governancePage.onChain')} #{round.contract_round_id}
 								<ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -197,10 +189,8 @@ export function GovernanceRoundCard({ roundId, fundBalance }: GovernanceRoundCar
 			{/* Options */}
 			{options.length > 0 ? (
 				<div className="space-y-3">
-					<p className="px-1 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700/80">
-						{t('governancePage.redistributionOptions')}
-					</p>
-					{options.map((opt, i) => (
+					<h4 className="px-1 font-semibold">{t('governancePage.redistributionOptions')}</h4>
+					{options.map((opt) => (
 						<VoteOptionCard
 							key={opt.id}
 							option={opt}
@@ -211,7 +201,6 @@ export function GovernanceRoundCard({ roundId, fundBalance }: GovernanceRoundCar
 							totalRoundWeight={totalWeight}
 							allocationPercent={allocationPercents[opt.id] ?? 0}
 							isWinner={isEnded && round.winner_option_id === opt.id}
-							index={i}
 						/>
 					))}
 				</div>
@@ -221,6 +210,6 @@ export function GovernanceRoundCard({ roundId, fundBalance }: GovernanceRoundCar
 			{(isActive || isEnded) && options.length > 0 && (
 				<ResultsVisualization round={round} totalVoters={totalVoters} fundBalance={fundBalance} />
 			)}
-		</motion.div>
+		</article>
 	)
 }

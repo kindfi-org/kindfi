@@ -1,54 +1,54 @@
 @import "tailwindcss";
 @import "./categories.css";
+@import "./field.css";
 @config "../../tailwind.config.ts";
 
 @layer base {
 	:root {
-		--background: 222 50% 97%;
-		--foreground: 222 5% 10%;
-		--card: 222 50% 97%;
-		--card-foreground: 222 5% 15%;
-		--popover: 222 50% 97%;
-		--popover-foreground: 222 5% 10%;
+		--background: 43 47% 98%;
+		--foreground: 283 26% 13%;
+		--card: 0 0% 100%;
+		--card-foreground: 283 26% 13%;
+		--popover: 0 0% 100%;
+		--popover-foreground: 283 26% 13%;
 
-		/* Primary using first theme's color */
-		--primary: 99 57.1% 56.1%;
+		/* Brand and action colors */
+		--primary: 282 25% 37%;
 		--primary-foreground: 0 0% 100%;
-		--primary-50: 99 30% 95%;
-		--primary-100: 99 40% 85%;
-		--primary-200: 99 45% 75%;
-		--primary-300: 99 50% 65%;
-		--primary-400: 99 55% 55%;
-		--primary-500: 99 57.1% 56.1%; /* Matching your base */
-		--primary-600: 99 65% 30%;
-		--primary-700: 99 70% 25%;
-		--primary-800: 99 75% 20%;
-		--primary-900: 99 80% 15%;
+		--primary-50: 282 48% 97%;
+		--primary-100: 282 42% 91%;
+		--primary-200: 282 36% 83%;
+		--primary-300: 282 31% 72%;
+		--primary-400: 282 27% 56%;
+		--primary-500: 282 25% 37%;
+		--primary-600: 282 25% 31%;
+		--primary-700: 282 26% 26%;
+		--primary-800: 282 26% 21%;
+		--primary-900: 282 26% 16%;
 
-		/* Secondary using dark theme's primary */
-		--secondary: 222 100% 12.2%;
+		--secondary: 283 26% 13%;
 		--secondary-foreground: 0 0% 100%;
-		--secondary-50: 222 20% 95%;
-		--secondary-100: 222 25% 85%;
-		--secondary-200: 222 30% 75%;
-		--secondary-300: 222 35% 65%;
-		--secondary-400: 222 35% 55%;
-		--secondary-500: 222 100% 12.2%; /* Matching your base */
-		--secondary-600: 222 45% 30%;
-		--secondary-700: 222 50% 25%;
-		--secondary-800: 222 55% 20%;
-		--secondary-900: 222 60% 15%;
+		--secondary-50: 283 21% 97%;
+		--secondary-100: 283 20% 91%;
+		--secondary-200: 283 19% 83%;
+		--secondary-300: 283 19% 71%;
+		--secondary-400: 283 18% 56%;
+		--secondary-500: 283 20% 44%;
+		--secondary-600: 283 21% 35%;
+		--secondary-700: 283 23% 26%;
+		--secondary-800: 283 25% 19%;
+		--secondary-900: 283 26% 13%;
 
-		--muted: 222 30% 95%;
-		--muted-foreground: 222 5% 40%;
-		--accent: 222 30% 90%;
-		--accent-foreground: 222 5% 15%;
+		--muted: 260 41% 95%;
+		--muted-foreground: 279 13% 34%;
+		--accent: 258 72% 93%;
+		--accent-foreground: 283 26% 13%;
 		--destructive: 0 96% 50%;
 		--destructive-foreground: 222 5% 97%;
-		--border: 222 30% 82%;
-		--input: 222 30% 50%;
-		--ring: 99 57.1% 56.1%;
-		--radius: 0.75rem;
+		--border: 310 13% 85%;
+		--input: 283 13% 50%;
+		--ring: 282 25% 37%;
+		--radius: 0.55rem;
 		--skeleton-opacity: 0.3;
 	}
 
@@ -195,55 +195,39 @@
 	}
 }
 
-/* Custom Gradients - brand CTAs (Tailwind v4 requires complete from/to gradient stops) */
+/* Shared brand styles used across public and workspace routes. */
 .gradient-text {
-	@apply bg-clip-text text-transparent bg-gradient-to-l from-[#000124] to-[#15803d];
+	color: var(--field-plum);
 }
 
-/* Primary filled CTA */
-.gradient-btn {
-	@apply border-0 bg-gradient-to-r from-green-700 to-emerald-950 text-white shadow-sm;
-	@apply transition-all duration-300;
-}
-
-.gradient-btn:hover {
-	@apply from-green-800 to-green-950 text-white;
-}
-
+.gradient-btn,
 .gradient-btn-purple {
-	@apply border-0 bg-gradient-to-r from-green-700 to-blue-900 text-white shadow-sm;
-	@apply transition-all duration-300;
+	@apply border-0 bg-primary text-primary-foreground transition-colors;
 }
 
+.gradient-btn:hover,
 .gradient-btn-purple:hover {
-	@apply from-green-800 to-green-700 text-white;
+	@apply bg-secondary text-secondary-foreground;
 }
 
-/* Secondary / outline-style CTA — flat surface, no gradient */
 .gradient-border-btn {
-	@apply border-2 border-green-700 bg-white text-green-800 shadow-sm;
-	@apply transition-colors duration-300;
+	@apply border border-primary bg-card text-primary transition-colors;
 }
 
 .gradient-border-btn:hover {
-	@apply border-green-800 bg-green-50 text-green-900;
+	@apply bg-accent text-accent-foreground;
 }
 
 .gradient-bg {
-	@apply bg-gradient-to-r from-blue-50 to-gray-50;
+	background: var(--field-paper);
 }
 
 .gradient-bg-blue-purple {
-	@apply bg-gradient-to-b from-purple-50 to-white;
+	background: var(--field-lilac);
 }
 
 .gradient-progress {
-	@apply bg-gradient-to-r from-[#000124] to-[#15803d];
-	@apply transition duration-300;
-}
-
-.gradient-progress:hover {
-	@apply from-[#5e5e5e] to-[#7CC635];
+	@apply bg-primary;
 }
 
 .gradient-released {

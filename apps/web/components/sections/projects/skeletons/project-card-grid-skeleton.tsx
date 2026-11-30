@@ -2,8 +2,8 @@ import { Skeleton } from '~/components/base/skeleton'
 
 export function ProjectCardGridSkeleton() {
 	return (
-		<div className="min-w-[280px] sm:min-w-[300px] md:min-w-[340px] bg-white rounded-lg shadow-md overflow-hidden flex flex-col h-full">
-			<Skeleton className="h-48 w-full" />
+		<div className="min-w-0 border bg-card rounded-lg overflow-hidden flex flex-col h-full">
+			<Skeleton className="aspect-[1.75] w-full" />
 			<div className="p-5 space-y-3 flex flex-col flex-grow">
 				<Skeleton className="h-5 w-3/4" />
 				<Skeleton className="h-4 w-full" />

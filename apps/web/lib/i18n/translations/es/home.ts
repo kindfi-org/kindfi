@@ -1,4 +1,37 @@
 export const home = {
+	launchRegion: 'Financiamiento colectivo en América Latina',
+	launchHeadlineLead: 'Apoya el trabajo.',
+	launchHeadlineEnd: 'Mira cómo crece.',
+	launchDescription:
+		'Apoya proyectos liderados por comunidades de América Latina y sigue lo que tu aporte hace posible, hito a hito.',
+	launchBrowse: 'Explorar proyectos',
+	launchStart: 'Crear una campaña',
+	launchPhotoAlt: 'Una artesana trabaja con tejidos de colores',
+	launchPhotoCaption: 'Saberes locales. Trabajo de la comunidad.',
+	launchCauses: 'Encuentra una causa que te importe',
+	launchEducation: 'Educación',
+	launchEnvironment: 'Naturaleza',
+	launchCommunity: 'Servicio comunitario',
+	launchFeatured: 'Proyectos para explorar',
+	launchFeaturedDescription: 'Descubre en qué trabajan los equipos y dónde puede ayudar tu aporte.',
+	launchNoProjects:
+		'Todavía no hay proyectos destacados. Consulta el directorio para ver nuevas publicaciones.',
+	launchHow: 'Sigue el trabajo que financia tu donación',
+	launchHowDescription:
+		'KindFi vincula los fondos a los hitos de cada proyecto. Conoce los planes del equipo y sigue su avance después de donar.',
+	launchAbout: 'Sobre KindFi',
+	launchStepFind: 'Encuentra un proyecto',
+	launchStepFindDescription:
+		'Lee el plan, conoce a sus organizadores y descubre qué necesitan hacer.',
+	launchStepGive: 'Haz un aporte',
+	launchStepGiveDescription:
+		'Dona a una campaña que acepte aportes. Los fondos quedan en custodia en Stellar.',
+	launchStepFollow: 'Ve lo que se logra',
+	launchStepFollowDescription:
+		'Sigue las novedades y consulta cuándo se liberan los fondos al aprobarse los hitos.',
+	launchOrganizers: 'Recauda fondos para tu comunidad',
+	launchOrganizersDescription:
+		'Define una meta, divide el trabajo en hitos y muestra qué podrán hacer con las donaciones.',
 	heroEyebrow: 'Donaciones para ONGs en LATAM',
 	heroPainStatement:
 		'Las ONGs en América Latina sostienen un trabajo urgente y transformador con recursos frágiles. Los donantes quieren ayudar — pero muchas veces nunca saben si su apoyo llega de verdad.',

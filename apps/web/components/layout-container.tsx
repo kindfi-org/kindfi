@@ -19,7 +19,9 @@ export function LayoutContainer({
 		<Providers initSession={session}>
 			<div className="flex relative flex-col min-h-screen">
 				<Header />
-				<main className="flex-1">{children}</main>
+				<main id="main-content" className="flex-1 scroll-mt-20" tabIndex={-1}>
+					{children}
+				</main>
 				<Toaster />
 				<Footer />
 			</div>

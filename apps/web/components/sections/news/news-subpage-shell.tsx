@@ -2,13 +2,12 @@
 
 import { NewsCard } from '~/components/cards/news-card'
 import { NewsSubpageHeader } from '~/components/sections/news/news-subpage-header'
-import { SectionContainer } from '~/components/shared/section-container'
 import { useI18n } from '~/lib/i18n'
 import type { NewsUpdate } from '~/lib/types/learning.types'
 
 interface NewsSubpageShellProps {
 	headingId: string
-	title: React.ReactNode
+	title: string
 	articles: NewsUpdate[]
 	showCategory?: boolean
 	variant: 'category' | 'tag'
@@ -34,26 +33,21 @@ export function NewsSubpageShell({
 	const subtitle = t(subtitleKey).replace('{count}', String(articles.length))
 
 	return (
-		<main className="min-h-screen bg-white" aria-labelledby={headingId}>
-			<section className="relative isolate overflow-hidden bg-[#fafbfc] pt-10 pb-12 sm:pt-12 sm:pb-14">
-				<div className="pointer-events-none absolute inset-0">
-					<div className="absolute inset-0 bg-grid-slate-100/60 [mask-image:radial-gradient(ellipse_at_center,white,transparent_72%)]" />
-				</div>
-				<SectionContainer maxWidth="6xl" className="relative">
+		<>
+			<section className="field-masthead field-masthead-lilac" aria-labelledby={headingId}>
+				<div className="field-wrap field-section">
 					<NewsSubpageHeader id={headingId} title={title} subtitle={subtitle} />
-				</SectionContainer>
-				<div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-b from-transparent to-white" />
+				</div>
 			</section>
-
-			<section className="bg-white py-10 sm:py-14 lg:py-16" aria-labelledby={headingId}>
-				<SectionContainer maxWidth="6xl">
-					<div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
-						{articles.map((update) => (
-							<NewsCard key={update.slug} update={update} showCategory={showCategory} />
-						))}
-					</div>
-				</SectionContainer>
-			</section>
-		</main>
+			<div className="field-wrap field-section">
+				<ul className="news-grid">
+					{articles.map((update) => (
+						<li key={update.slug}>
+							<NewsCard update={update} showCategory={showCategory} />
+						</li>
+					))}
+				</ul>
+			</div>
+		</>
 	)
 }

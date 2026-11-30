@@ -10,86 +10,85 @@ import { NotificationBell } from '~/components/shared/notification-bell'
 import { useAuth } from '~/hooks/use-auth'
 import { useI18n } from '~/lib/i18n/context'
 import { LanguageSelector } from './language-selector'
-import { MobileAuthButtons, MobileNavigation, MobileUserMenu } from './mobile-navigation'
+import { MobileUserMenu } from './mobile-navigation'
 import { Navigation } from './navigation'
 import { UserMenu } from './user-menu'
 
-const AuthButtons = () => {
+function AuthLinks({ onNavigate }: { onNavigate?: () => void }) {
 	const { t } = useI18n()
+
 	return (
-		<div className="flex items-center gap-2">
-			<Link href="/sign-in" passHref>
-				<Button variant="ghost" size="sm" className="hidden sm:inline-flex">
-					{t('nav.signIn')}
-				</Button>
+		<div className={onNavigate ? 'field-auth-links field-auth-links-mobile' : 'field-auth-links'}>
+			<Link href="/sign-in" className="field-sign-in" onClick={onNavigate}>
+				{t('nav.signIn')}
 			</Link>
-			<Link href="/sign-up" passHref>
-				<Button variant="default" size="sm" className="hidden sm:inline-flex">
-					{t('nav.signUp')}
-				</Button>
+			<Link href="/sign-up" className="field-button" onClick={onNavigate}>
+				{t('nav.signUp')}
 			</Link>
 		</div>
 	)
 }
 
-export const Header = () => {
+export function Header() {
 	const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 	const { user } = useAuth()
 	const { t } = useI18n()
+	const closeMenu = () => setMobileMenuOpen(false)
+
 	return (
-		<header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-			<div className="container max-w-screen-xl mx-auto">
-				<div className="flex h-16 items-center justify-between px-4">
-					{/* Logo */}
-					<Link href="/" className="flex items-center space-x-2">
-						<LogoOrg width={120} height={33} className="h-auto w-auto" />
-					</Link>
-
-					{/* Navigation - Hidden on mobile */}
-					<div className="hidden md:block">
-						<Navigation />
-					</div>
-
-					{/* Action Buttons */}
-					<div className="flex items-center space-x-4">
-						<LanguageSelector />
-						{user ? (
-							<>
-								<NotificationBell />
-								<UserMenu user={user} />
-							</>
-						) : (
-							<AuthButtons />
-						)}
-
-						{/* Mobile menu */}
-						<Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-							<SheetTrigger asChild>
-								<Button
-									variant="ghost"
-									size="sm"
-									aria-label={t('aria.openMobileMenu')}
-									aria-expanded={mobileMenuOpen}
-									className="md:hidden"
-								>
-									<Menu className="h-5 w-5" />
-								</Button>
-							</SheetTrigger>
-							<SheetContent side="right" className="w-80">
-								<SheetHeader>
-									<SheetTitle>{t('nav.menu')}</SheetTitle>
-								</SheetHeader>
-								<div className="mt-8 flex flex-col gap-4">
-									<div className="pb-4 border-b flex items-center gap-2">
-										<LanguageSelector />
-										{user && <NotificationBell />}
-									</div>
-									<MobileNavigation />
-									{user ? <MobileUserMenu user={user} /> : <MobileAuthButtons />}
-								</div>
-							</SheetContent>
-						</Sheet>
-					</div>
+		<header className="field-header">
+			<a className="field-skip-link" href="#main-content">
+				{t('aria.skipToContent')}
+			</a>
+			<div className="field-wrap field-header-inner">
+				<Link href="/" aria-label="KindFi" className="field-brand">
+					<LogoOrg width={121} height={34} monochrome />
+				</Link>
+				<div className="hidden lg:block">
+					<Navigation />
+				</div>
+				<div className="field-header-actions">
+					<LanguageSelector />
+					{user ? (
+						<div className="hidden items-center gap-2 lg:flex">
+							<NotificationBell />
+							<UserMenu user={user} />
+						</div>
+					) : (
+						<div className="hidden lg:block">
+							<AuthLinks />
+						</div>
+					)}
+					<Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+						<SheetTrigger asChild>
+							<Button
+								variant="outline"
+								size="icon"
+								aria-label={t('aria.openMobileMenu')}
+								className="lg:hidden"
+							>
+								<Menu aria-hidden />
+							</Button>
+						</SheetTrigger>
+						<SheetContent
+							side="right"
+							className="w-[min(22rem,100vw)] overflow-y-auto bg-background px-6"
+							aria-describedby={undefined}
+						>
+							<SheetHeader>
+								<SheetTitle>{t('nav.menu')}</SheetTitle>
+							</SheetHeader>
+							<div className="mt-5 space-y-5 pb-6">
+								{user ? <NotificationBell /> : null}
+								<Navigation onNavigate={closeMenu} />
+								{user ? (
+									<MobileUserMenu user={user} onNavigate={closeMenu} />
+								) : (
+									<AuthLinks onNavigate={closeMenu} />
+								)}
+							</div>
+						</SheetContent>
+					</Sheet>
 				</div>
 			</div>
 		</header>

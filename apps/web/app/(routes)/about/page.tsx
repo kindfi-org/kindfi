@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
-import { DynamicAboutSections } from '~/components/sections/about-us/dynamic-sections'
+import { AboutContent } from '~/components/sections/about-us/about-content'
+import { Hero } from '~/components/sections/about-us/hero'
 import { JsonLd } from '~/components/shared/json-ld'
 import { getBreadcrumbSchema } from '~/lib/seo/structured-data'
 
@@ -34,16 +35,8 @@ export default function AboutPage() {
 					{ name: 'About Us', url: '/about' },
 				])}
 			/>
-			<main className="flex w-full flex-col bg-white" aria-label="About KindFi">
-				<DynamicAboutSections.Hero />
-				<DynamicAboutSections.MissionVision />
-				<DynamicAboutSections.Problems />
-				<DynamicAboutSections.KindFiStellar />
-				<DynamicAboutSections.HowItWorks />
-				<DynamicAboutSections.WhyKindFiIsDifferent />
-				<DynamicAboutSections.Roadmap />
-				<DynamicAboutSections.CallToAction />
-			</main>
+			<Hero />
+			<AboutContent />
 		</>
 	)
 }
