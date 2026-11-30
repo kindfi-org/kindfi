@@ -130,7 +130,7 @@ export function FoundationHero({
 
 	return (
 		<motion.section
-			className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm"
+			className="overflow-hidden rounded-lg border bg-card"
 			initial={reducedMotion ? false : { opacity: 0, y: 20 }}
 			animate={reducedMotion ? false : { opacity: 1, y: 0 }}
 			transition={reducedMotion ? { duration: 0 } : { duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
@@ -222,7 +222,7 @@ export function FoundationHero({
 					<motion.h1
 						id="foundation-hero-title"
 						{...fadeUp(0.1, reducedMotion)}
-						className="text-balance text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl lg:text-[3.25rem] lg:leading-[1.1]"
+						className="field-display text-4xl md:text-6xl"
 					>
 						<span className="gradient-text">{foundation.name}</span>
 					</motion.h1>

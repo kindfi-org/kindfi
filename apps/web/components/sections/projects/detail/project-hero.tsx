@@ -85,7 +85,7 @@ export function ProjectHero({ project, projectSlug }: ProjectHeroProps) {
 
 	return (
 		<motion.section
-			className="mb-8 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm"
+			className="mb-8 overflow-hidden rounded-lg border bg-card"
 			initial={reducedMotion ? false : { opacity: 0, y: 20 }}
 			animate={reducedMotion ? false : { opacity: 1, y: 0 }}
 			transition={reducedMotion ? { duration: 0 } : { duration: 0.5 }}
@@ -101,10 +101,7 @@ export function ProjectHero({ project, projectSlug }: ProjectHeroProps) {
 			</ProjectHeroBanner>
 
 			<div className="relative -mt-8 rounded-t-3xl bg-white px-5 pb-6 pt-7 sm:px-6 md:-mt-10 md:px-8 md:pb-8 md:pt-9">
-				<h1
-					id="project-hero-title"
-					className="mb-3 text-2xl font-bold text-balance text-slate-900 sm:text-3xl md:text-4xl"
-				>
+				<h1 id="project-hero-title" className="field-display mb-3 text-4xl md:text-6xl">
 					{project.title}
 				</h1>
 
@@ -135,13 +132,13 @@ export function ProjectHero({ project, projectSlug }: ProjectHeroProps) {
 				{project.tags.length > 0 ? <ProjectTagList tags={project.tags} className="mt-4" /> : null}
 
 				<section
-					className="mt-6 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 sm:p-5"
+					className="mt-6 rounded-lg border bg-muted p-4 sm:p-5"
 					aria-label={t('projects.detail.fundingProgress')}
 				>
 					<div className="mb-4">
 						<div className="mb-2 flex items-center justify-between gap-3 text-sm">
 							<span className="font-medium text-slate-700">{raisedLabel}</span>
-							<span className="font-semibold tabular-nums text-emerald-700">
+							<span className="font-semibold tabular-nums text-primary">
 								{isLoadingProgress ? '…' : `${barProgressPercent}%`}
 							</span>
 						</div>

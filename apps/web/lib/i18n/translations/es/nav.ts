@@ -1,4 +1,5 @@
 export const nav = {
+	home: 'Inicio',
 	projects: 'Proyectos',
 	foundations: 'Fundaciones',
 	resources: 'Recursos',

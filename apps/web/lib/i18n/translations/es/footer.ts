@@ -1,7 +1,7 @@
 export const footer = {
 	brandEyebrow: 'Impacto social en Stellar',
 	description:
-		'La primera plataforma Web3 que conecta partidarios con causas impactantes impulsando la adopción de blockchain para el cambio social y ambiental.',
+		'Apoya proyectos liderados por comunidades de América Latina y sigue su avance, hito a hito.',
 	platform: 'Plataforma',
 	getInvolved: 'Participa',
 	projects: 'Proyectos',

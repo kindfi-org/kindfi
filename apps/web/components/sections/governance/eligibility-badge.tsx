@@ -15,8 +15,7 @@ interface EligibilityResponse extends EligibilityResult {
 	error?: string
 }
 
-const surfaceClass =
-	'h-full rounded-2xl border border-slate-200/70 bg-white/90 p-6 shadow-sm shadow-slate-200/50'
+const surfaceClass = 'gov-surface'
 
 export function EligibilityBadge() {
 	const { t } = useI18n()
@@ -37,7 +36,7 @@ export function EligibilityBadge() {
 		return (
 			<div className={surfaceClass}>
 				<div className="flex h-full items-center justify-center gap-2 py-4">
-					<Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
+					<Loader2 className="h-4 w-4 text-primary motion-safe:animate-spin" />
 					<span className="text-sm text-muted-foreground">
 						{t('governancePage.eligibilityChecking')}
 					</span>
@@ -49,13 +48,13 @@ export function EligibilityBadge() {
 	if (!session?.user?.id) {
 		return (
 			<div className={surfaceClass}>
-				<div className="flex h-full flex-col justify-center gap-4 sm:flex-row sm:items-center">
+				<div className="flex h-full flex-col justify-center gap-4 lg:flex-row lg:items-center">
 					<div className="flex items-start gap-4">
-						<div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+						<div className="gov-icon">
 							<Shield className="h-6 w-6" aria-hidden="true" />
 						</div>
 						<div>
-							<p className="text-base font-semibold text-slate-900">
+							<p className="text-base font-semibold">
 								{t('governancePage.eligibilitySignInTitle')}
 							</p>
 							<p className="mt-1 text-sm leading-relaxed text-muted-foreground">
@@ -63,8 +62,8 @@ export function EligibilityBadge() {
 							</p>
 						</div>
 					</div>
-					<Button asChild variant="outline" className="rounded-full bg-white">
-						<Link href="/sign-in">{t('nav.signIn')}</Link>
+					<Button asChild variant="outline" className="shrink-0">
+						<Link href="/sign-in?callbackUrl=/governance">{t('nav.signIn')}</Link>
 					</Button>
 				</div>
 			</div>
@@ -73,19 +72,14 @@ export function EligibilityBadge() {
 
 	if (!data?.eligible) {
 		return (
-			<div
-				className={cn(
-					surfaceClass,
-					'border-amber-200/70 bg-gradient-to-br from-amber-50/70 via-white to-white',
-				)}
-			>
-				<div className="flex h-full flex-col justify-center gap-4 sm:flex-row sm:items-center">
+			<div className={cn(surfaceClass, 'bg-[var(--field-paper)]')}>
+				<div className="flex h-full flex-col justify-center gap-4 lg:flex-row lg:items-center">
 					<div className="flex items-start gap-4">
-						<div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+						<div className="gov-icon">
 							<AlertCircle className="h-6 w-6" aria-hidden="true" />
 						</div>
 						<div>
-							<p className="text-base font-semibold text-slate-900">
+							<p className="text-base font-semibold">
 								{t('governancePage.eligibilityLockedTitle')}
 							</p>
 							<p className="mt-1 text-sm leading-relaxed text-muted-foreground">
@@ -93,7 +87,7 @@ export function EligibilityBadge() {
 							</p>
 						</div>
 					</div>
-					<Button asChild className="gradient-btn rounded-full text-white">
+					<Button asChild className="field-button shrink-0">
 						<Link href="/projects">{t('governancePage.eligibilityLockedCta')}</Link>
 					</Button>
 				</div>
@@ -107,21 +101,14 @@ export function EligibilityBadge() {
 	const tierColor = TIER_COLORS[tier]
 
 	return (
-		<div
-			className={cn(
-				surfaceClass,
-				'border-emerald-200/70 bg-gradient-to-br from-emerald-50/70 via-white to-white',
-			)}
-		>
-			<div className="flex h-full flex-col justify-between gap-5 sm:flex-row sm:items-center">
+		<div className={cn(surfaceClass, 'bg-[var(--field-lime)]')}>
+			<div className="flex h-full flex-col justify-between gap-5 lg:flex-row lg:items-center">
 				<div className="flex items-start gap-4">
-					<div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+					<div className="gov-icon">
 						<CheckCircle2 className="h-6 w-6" aria-hidden="true" />
 					</div>
 					<div>
-						<p className="text-base font-semibold text-slate-900">
-							{t('governancePage.eligibilityReadyTitle')}
-						</p>
+						<p className="text-base font-semibold">{t('governancePage.eligibilityReadyTitle')}</p>
 						<p className="mt-1 text-sm leading-relaxed text-muted-foreground">
 							{t('governancePage.eligibilityReadyDescription')}
 						</p>
@@ -129,12 +116,12 @@ export function EligibilityBadge() {
 				</div>
 				<div className="flex items-center gap-4">
 					<Badge className={cn('border px-3 py-1', tierColor)}>{tierLabel}</Badge>
-					<div className="rounded-2xl border border-emerald-100 bg-white/80 px-4 py-3 text-center">
-						<div className="flex items-center justify-center gap-1.5 text-emerald-700">
+					<div className="rounded-md border bg-card px-4 py-3 text-center">
+						<div className="flex items-center justify-center gap-1.5 text-primary">
 							<Vote className="h-4 w-4" aria-hidden="true" />
 							<p className="text-2xl font-bold tabular-nums leading-none">{voteWeight}</p>
 						</div>
-						<p className="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-slate-500">
+						<p className="mt-1 text-xs text-muted-foreground">
 							{t('governancePage.eligibilityWeight')}
 						</p>
 					</div>

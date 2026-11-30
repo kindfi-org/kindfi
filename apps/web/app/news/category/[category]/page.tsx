@@ -56,7 +56,7 @@ export default async function CategoryPage({ params }: PageProps) {
 			/>
 			<NewsSubpageShell
 				headingId={headingId}
-				title={<span className="gradient-text">{label}</span>}
+				title={label}
 				articles={articles}
 				showCategory={false}
 				variant="category"

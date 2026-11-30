@@ -49,12 +49,7 @@ export default async function TagPage({ params }: PageProps) {
 			/>
 			<NewsSubpageShell
 				headingId={headingId}
-				title={
-					<>
-						<span className="text-slate-400">#</span>
-						<span className="gradient-text">{decoded}</span>
-					</>
-				}
+				title={`#${decoded}`}
 				articles={articles}
 				showCategory
 				variant="tag"

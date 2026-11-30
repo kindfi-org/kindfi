@@ -1,4 +1,7 @@
 export const governancePage = {
+	retry: 'Try again',
+	participationLabel: 'Community fund and voting eligibility',
+	roundsLoadError: 'Unable to load voting rounds.',
 	eyebrow: 'Community voice',
 	title: 'Shape where',
 	titleHighlight: 'kindness goes',

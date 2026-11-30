@@ -1,14 +1,14 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { HomeDashboard } from '~/components/pages/home'
+import { Hero } from '~/components/sections/home/hero'
+import { HighlightedProjectsFallback } from '~/components/sections/home/highlighted-projects'
 import { HighlightedProjectsHydration } from '~/components/sections/home/highlighted-projects-hydration'
-import { SkeletonHighlightedProjects } from '~/components/sections/home/skeletons'
-import { DynamicComponents } from '~/lib/constants/home-page-data'
 
 export const metadata: Metadata = {
-	title: 'KindFi — Web3 Crowdfunding for Social Impact',
+	title: 'KindFi | Community crowdfunding in Latin America',
 	description:
-		'KindFi is the first blockchain-powered crowdfunding platform connecting donors with impactful social and environmental causes. Milestone-based funding on Stellar ensures transparency and accountability.',
+		'Find and support community-led projects across Latin America. Track their milestones and see how contributions are put to work.',
 	keywords: [
 		'crypto crowdfunding',
 		'social impact',
@@ -20,26 +20,24 @@ export const metadata: Metadata = {
 		'decentralized fundraising',
 	],
 	openGraph: {
-		title: 'KindFi — Web3 Crowdfunding for Social Impact',
+		title: 'KindFi | Community crowdfunding in Latin America',
 		description:
-			'The first blockchain-powered crowdfunding platform connecting donors with impactful causes. Milestone-based escrow on Stellar guarantees your donation creates real change.',
+			'The first blockchain-powered crowdfunding platform connecting donors with impactful causes. Follow how contributions are released as projects reach milestones.',
 		type: 'website',
 		url: '/',
 		images: [
 			{
-				url: '/images/og-home.png',
-				width: 1200,
-				height: 630,
+				url: '/images/artesania.webp',
 				alt: 'KindFi — Web3 Crowdfunding for Social Impact',
 			},
 		],
 	},
 	twitter: {
 		card: 'summary_large_image',
-		title: 'KindFi — Web3 Crowdfunding for Social Impact',
+		title: 'KindFi | Community crowdfunding in Latin America',
 		description:
 			'The first blockchain-powered crowdfunding platform for social and environmental causes. Built on Stellar.',
-		images: ['/images/og-home.png'],
+		images: ['/images/artesania.webp'],
 	},
 	alternates: {
 		canonical: '/',
@@ -49,8 +47,8 @@ export const metadata: Metadata = {
 export default function HomePage() {
 	return (
 		<>
-			<DynamicComponents.Hero />
-			<Suspense fallback={<SkeletonHighlightedProjects />}>
+			<Hero />
+			<Suspense fallback={<HighlightedProjectsFallback />}>
 				<HighlightedProjectsHydration />
 			</Suspense>
 			<HomeDashboard />

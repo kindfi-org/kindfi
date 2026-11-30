@@ -1,7 +1,6 @@
 'use client'
 
 import {
-	IoConstructOutline,
 	IoFlagOutline,
 	IoGlobeOutline,
 	IoHeartCircleOutline,
@@ -19,7 +18,6 @@ const upcomingFeatures = [
 	{ label: 'Email templates', Icon: IoMailOutline },
 	{ label: 'Notification settings', Icon: IoNotificationsOutline },
 	{ label: 'Feature flags', Icon: IoFlagOutline },
-	{ label: 'Maintenance mode', Icon: IoConstructOutline },
 	{ label: 'System health monitoring', Icon: IoHeartCircleOutline },
 ] as const
 
@@ -89,14 +87,11 @@ export function AdminSettings() {
 						<IoShieldCheckmarkOutline className="h-5 w-5 text-muted-foreground" aria-hidden />
 						Safety & operations
 					</CardTitle>
-					<p className="text-sm text-muted-foreground">
-						Feature flags, maintenance mode, and system health
-					</p>
+					<p className="text-sm text-muted-foreground">Feature flags and system health</p>
 				</CardHeader>
 				<CardContent>
 					<ul className="space-y-2 text-sm text-muted-foreground">
 						<li>• Feature flags for gradual rollouts</li>
-						<li>• Maintenance mode and status page</li>
 						<li>• System health and dependency checks</li>
 					</ul>
 					<Badge variant="secondary" className="mt-4">

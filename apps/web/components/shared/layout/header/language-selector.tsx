@@ -1,5 +1,6 @@
 'use client'
 
+import { Globe } from 'lucide-react'
 import { Button } from '~/components/base/button'
 import {
 	DropdownMenu,
@@ -11,16 +12,6 @@ import { useHasMounted } from '~/hooks/use-has-mounted'
 import type { Language } from '~/lib/i18n/context'
 import { useI18n } from '~/lib/i18n/context'
 import { cn } from '~/lib/utils'
-
-const flagIcons = {
-	en: '🇺🇸',
-	es: '🇪🇸',
-}
-
-const languageNames = {
-	en: 'English',
-	es: 'Español',
-}
 
 export function LanguageSelector() {
 	const { language, setLanguage, t } = useI18n()
@@ -38,13 +29,10 @@ export function LanguageSelector() {
 				type="button"
 				tabIndex={-1}
 				aria-label={t('language.select')}
-				className={cn(
-					'relative h-8 w-8 rounded-full p-0 hover:bg-accent pointer-events-none select-none',
-				)}
+				className={cn('h-9 gap-1.5 px-2 text-xs font-bold pointer-events-none select-none')}
 			>
-				<span className="text-xl" role="img" aria-label={languageNames[language]}>
-					{flagIcons[language]}
-				</span>
+				<Globe size={15} aria-hidden />
+				<span className="uppercase">{language}</span>
 			</Button>
 		)
 	}
@@ -56,11 +44,10 @@ export function LanguageSelector() {
 					variant="ghost"
 					size="sm"
 					aria-label={t('language.select')}
-					className="relative h-8 w-8 rounded-full p-0 hover:bg-accent"
+					className="h-9 gap-1.5 px-2 text-xs font-bold"
 				>
-					<span className="text-xl" role="img" aria-label={languageNames[language]}>
-						{flagIcons[language]}
-					</span>
+					<Globe size={15} aria-hidden />
+					<span className="uppercase">{language}</span>
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="w-40">
@@ -68,18 +55,12 @@ export function LanguageSelector() {
 					onClick={() => handleLanguageChange('en')}
 					className={`cursor-pointer ${language === 'en' ? 'bg-accent' : ''}`}
 				>
-					<span className="mr-2 text-lg" role="img" aria-label="USA flag">
-						🇺🇸
-					</span>
 					<span>{t('language.english')}</span>
 				</DropdownMenuItem>
 				<DropdownMenuItem
 					onClick={() => handleLanguageChange('es')}
 					className={`cursor-pointer ${language === 'es' ? 'bg-accent' : ''}`}
 				>
-					<span className="mr-2 text-lg" role="img" aria-label="Spain flag">
-						🇪🇸
-					</span>
 					<span>{t('language.spanish')}</span>
 				</DropdownMenuItem>
 			</DropdownMenuContent>

@@ -1,11 +1,9 @@
 'use client'
 
-import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Building2, Calendar, Globe, Heart } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { memo } from 'react'
-import { cardHover } from '~/lib/constants/animations'
 import { useI18n } from '~/lib/i18n'
 import { getSocialIcon } from '~/lib/icons/social-icons'
 import { cn } from '~/lib/utils'
@@ -45,33 +43,29 @@ const FoundationCardComponent = ({ foundation }: FoundationCardProps) => {
 	const hasSocialLinks =
 		foundation.websiteUrl != null ||
 		(foundation.socialLinks != null && Object.keys(foundation.socialLinks).length > 0)
-	const shouldReduceMotion = useReducedMotion()
 
 	return (
-		<motion.article
-			className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-200/80 hover:shadow-lg"
-			whileHover={shouldReduceMotion ? {} : cardHover}
-		>
+		<article className="group relative flex h-full flex-col overflow-hidden rounded-lg border bg-card transition-colors hover:border-primary">
 			<Link
 				href={`/foundations/${foundation.slug}`}
 				className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 				aria-label={`${t('foundations.exploreFoundation')}: ${foundation.name}`}
 			/>
-			<div className="pointer-events-none relative h-40 overflow-hidden bg-gradient-to-br from-emerald-50 via-slate-50 to-indigo-50">
+			<div className="pointer-events-none relative h-40 overflow-hidden bg-accent">
 				{foundation.coverImageUrl ? (
 					<>
 						<Image
 							src={foundation.coverImageUrl}
 							alt=""
 							fill
-							className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+							className="object-cover"
 							loading="lazy"
 							sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
 						/>
 						<div className="absolute inset-0 bg-gradient-to-t from-slate-900/50 via-transparent to-transparent opacity-80 transition-opacity duration-300 group-hover:opacity-90" />
 					</>
 				) : (
-					<div className="absolute inset-0 bg-gradient-to-br from-emerald-100/80 via-slate-50 to-indigo-50" />
+					<div className="absolute inset-0 bg-accent" />
 				)}
 
 				{hasActiveCampaigns ? (
@@ -112,13 +106,13 @@ const FoundationCardComponent = ({ foundation }: FoundationCardProps) => {
 					</div>
 				) : (
 					<div className="relative z-10 -mt-12 mb-4 flex justify-center">
-						<div className="relative flex h-28 w-28 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-gradient-to-br from-emerald-600 to-emerald-800 shadow-lg ring-2 ring-slate-200/80">
+						<div className="relative flex h-28 w-28 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-primary shadow-lg ring-2 ring-slate-200/80">
 							<Building2 className="h-12 w-12 text-white" aria-hidden="true" />
 						</div>
 					</div>
 				)}
 
-				<h3 className="mb-2 line-clamp-1 text-center text-xl font-bold text-balance text-slate-900 transition-colors group-hover:text-emerald-800">
+				<h3 className="field-display mb-2 line-clamp-2 text-center text-[2rem] group-hover:text-primary">
 					{foundation.name}
 				</h3>
 
@@ -127,7 +121,7 @@ const FoundationCardComponent = ({ foundation }: FoundationCardProps) => {
 				</p>
 
 				{impactCount > 0 ? (
-					<p className="mb-6 text-center text-xs font-medium text-emerald-700">
+					<p className="mb-6 text-center text-xs font-medium text-primary">
 						{t('foundations.impactHighlightsCount').replace('{count}', String(impactCount))}
 					</p>
 				) : (
@@ -142,7 +136,7 @@ const FoundationCardComponent = ({ foundation }: FoundationCardProps) => {
 				>
 					{yearFounded != null ? (
 						<div className="text-center">
-							<div className="mb-1 flex items-center justify-center gap-1 text-emerald-700">
+							<div className="mb-1 flex items-center justify-center gap-1 text-primary">
 								<Calendar className="h-4 w-4" aria-hidden="true" />
 							</div>
 							<p className="text-lg font-bold tabular-nums text-slate-900">{yearFounded}</p>
@@ -150,7 +144,7 @@ const FoundationCardComponent = ({ foundation }: FoundationCardProps) => {
 						</div>
 					) : null}
 					<div className="text-center">
-						<div className="mb-1 flex items-center justify-center gap-1 text-emerald-600">
+						<div className="mb-1 flex items-center justify-center gap-1 text-primary">
 							<Building2 className="h-4 w-4" aria-hidden="true" />
 						</div>
 						<p className="text-lg font-bold tabular-nums text-slate-900">
@@ -159,7 +153,7 @@ const FoundationCardComponent = ({ foundation }: FoundationCardProps) => {
 						<p className="text-xs text-muted-foreground">{t('foundations.completed')}</p>
 					</div>
 					<div className="text-center">
-						<div className="mb-1 flex items-center justify-center gap-1 text-emerald-600">
+						<div className="mb-1 flex items-center justify-center gap-1 text-primary">
 							<Heart className="h-4 w-4" aria-hidden="true" />
 						</div>
 						<p className="text-lg font-bold tabular-nums text-slate-900">
@@ -184,7 +178,7 @@ const FoundationCardComponent = ({ foundation }: FoundationCardProps) => {
 								className="pointer-events-auto relative z-10 rounded-lg border border-slate-200 bg-white p-2 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 								aria-label={t('foundations.visitWebsite')}
 							>
-								<Globe className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+								<Globe className="h-4 w-4 text-primary" aria-hidden="true" />
 							</a>
 						) : null}
 						{foundation.socialLinks != null
@@ -199,7 +193,7 @@ const FoundationCardComponent = ({ foundation }: FoundationCardProps) => {
 											className="pointer-events-auto relative z-10 rounded-lg border border-slate-200 bg-white p-2 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 											aria-label={t('foundations.visitPlatform').replace('{platform}', platform)}
 										>
-											<Icon className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+											<Icon className="h-4 w-4 text-primary" aria-hidden="true" />
 										</a>
 									)
 								})
@@ -240,7 +234,7 @@ const FoundationCardComponent = ({ foundation }: FoundationCardProps) => {
 					</div>
 				) : null}
 			</div>
-		</motion.article>
+		</article>
 	)
 }
 

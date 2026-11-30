@@ -5,7 +5,6 @@ import { NewsCategoryNav } from '~/components/sections/news/news-category-nav'
 import { NewsFeatured } from '~/components/sections/news/news-featured'
 import { NewsHero } from '~/components/sections/news/news-hero'
 import { JsonLd } from '~/components/shared/json-ld'
-import { SectionContainer } from '~/components/shared/section-container'
 import { readAllPosts } from '~/lib/mdx'
 import { getBreadcrumbSchema } from '~/lib/seo/structured-data'
 import { mapPostToNewsUpdate } from '~/lib/utils/news'
@@ -53,22 +52,19 @@ export default async function NewsIndexPage() {
 					{ name: 'News', url: '/news' },
 				])}
 			/>
-			<main className="flex min-h-screen w-full flex-col bg-white" aria-label="News and updates">
+			<div className="bg-background">
 				<NewsHero
 					articleCount={posts.length}
 					categoryCount={categoryLinks.length}
 					latestDate={latestDate}
 				/>
 
-				<section className="bg-white py-10 sm:py-14 lg:py-16">
-					<SectionContainer maxWidth="6xl">
-						<NewsCategoryNav categories={categoryLinks} />
-						{hero ? <NewsFeatured post={hero} /> : null}
-						{rest.length > 0 ? <NewsArticlesSection articles={restUpdates} /> : null}
-						{!hero && rest.length === 0 ? <EmptyNews /> : null}
-					</SectionContainer>
-				</section>
-			</main>
+				<div className="field-wrap field-section space-y-10 md:space-y-14">
+					<NewsCategoryNav categories={categoryLinks} />
+					{hero ? <NewsFeatured post={hero} /> : <EmptyNews />}
+					{restUpdates.length > 0 ? <NewsArticlesSection articles={restUpdates} /> : null}
+				</div>
+			</div>
 		</>
 	)
 }
