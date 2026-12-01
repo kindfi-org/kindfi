@@ -19,6 +19,10 @@ export const submitClassicPaymentWithPollar = async (
 		})
 	}
 
+	if (outcome.status === 'cosign_pending') {
+		throw new Error('Pollar is awaiting approval for this transaction.')
+	}
+
 	if (!outcome.hash) {
 		throw new Error('Pollar did not return a transaction hash.')
 	}

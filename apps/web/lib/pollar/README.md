@@ -68,7 +68,7 @@ When using Pollar Deferred mode, `POST /api/pollar/wallets/activate` is called a
 
 ## Troubleshooting
 
-### `401` on `POST /v2/auth/refresh`
+### `401` on `POST /v3/auth/refresh`
 
 Usually a **stale or reused refresh token** in browser storage — common in dev when React remounts multiple SDK clients.
 

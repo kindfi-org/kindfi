@@ -1,138 +1,105 @@
 'use client'
 
-import { motion } from 'framer-motion'
-import { ArrowRight, Megaphone, Users } from 'lucide-react'
+import { ArrowUpRight, Users } from 'lucide-react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useI18n } from '~/lib/i18n'
 import type { getFoundationBySlug } from '~/lib/queries/foundations/get-foundation-by-slug'
+import { cn } from '~/lib/utils'
 
 type Foundation = NonNullable<Awaited<ReturnType<typeof getFoundationBySlug>>>
-type CampaignWithSlug = NonNullable<Foundation['campaigns']>[number] & {
-	slug: string
-}
+type CampaignWithSlug = Foundation['campaigns'][number] & { slug: string }
 
-interface FoundationCampaignsProps {
-	campaigns: CampaignWithSlug[]
-	shouldReduceMotion: boolean | null
-}
+export function FoundationCampaigns({ campaigns }: { campaigns: CampaignWithSlug[] }) {
+	const { t, language } = useI18n()
 
-const formatUsd = (amount: number) =>
-	new Intl.NumberFormat('en-US', {
+	if (campaigns.length === 0) return null
+
+	const currency = new Intl.NumberFormat(language, {
 		style: 'currency',
 		currency: 'USD',
-		minimumFractionDigits: 0,
 		maximumFractionDigits: 0,
-	}).format(amount)
-
-export function FoundationCampaigns({ campaigns, shouldReduceMotion }: FoundationCampaignsProps) {
-	const { t } = useI18n()
-
-	if (!campaigns.length) {
-		return null
-	}
+	})
 
 	return (
-		<motion.section
-			initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 20 }}
-			animate={{ opacity: 1, y: 0 }}
-			transition={{ delay: shouldReduceMotion ? 0 : 0.2, duration: 0.5 }}
+		<section
+			id="foundation-campaigns"
+			className="scroll-mt-24"
 			aria-labelledby="foundation-campaigns-heading"
 		>
-			<div className="mb-6 flex flex-col gap-2 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
-				<div>
-					<p className="mb-2 text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-700/80">
-						{t('foundations.campaignsEyebrow')}
-					</p>
-					<div className="flex items-center gap-3">
-						<div className="rounded-xl bg-emerald-600/10 p-2">
-							<Megaphone className="h-5 w-5 text-emerald-700" aria-hidden="true" />
-						</div>
-						<h2
-							id="foundation-campaigns-heading"
-							className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"
-						>
-							{t('foundations.campaigns')}
-						</h2>
-					</div>
-				</div>
-				<p className="text-sm text-slate-500">
-					{campaigns.length === 1
-						? t('foundations.campaignsCountOne').replace('{count}', '1')
-						: t('foundations.campaignsCountMany').replace('{count}', String(campaigns.length))}
+			<div className="mb-6 flex flex-wrap items-baseline justify-between gap-3 border-b border-(--field-line) pb-4">
+				<h2 id="foundation-campaigns-heading" className="field-display text-4xl sm:text-5xl">
+					{t('foundations.campaigns')}
+				</h2>
+				<p className="text-sm text-(--field-ink)/75">
+					{t(
+						campaigns.length === 1
+							? 'foundations.campaignsCountOne'
+							: 'foundations.campaignsCountMany',
+					).replace('{count}', String(campaigns.length))}
 				</p>
 			</div>
 
-			<div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-				{campaigns.map((campaign, index) => (
-					<motion.div
+			<div className={cn('grid gap-5 sm:grid-cols-2', campaigns.length > 2 && 'lg:grid-cols-3')}>
+				{campaigns.map((campaign) => (
+					<Link
 						key={campaign.id}
-						initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 20 }}
-						animate={{ opacity: 1, y: 0 }}
-						transition={{ delay: shouldReduceMotion ? 0 : 0.05 * index, duration: 0.45 }}
+						href={`/projects/${campaign.slug}`}
+						className="group flex min-w-0 flex-col overflow-hidden rounded-lg border border-(--field-line) bg-(--field-paper) transition-colors hover:border-(--field-plum)"
 					>
-						<Link
-							href={`/projects/${campaign.slug}`}
-							className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-						>
-							<article className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition-[box-shadow,border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-emerald-200/80 hover:shadow-lg">
-								<div className="h-1.5 w-full bg-slate-100">
-									<div
-										className="gradient-progress h-full transition-all duration-500"
-										style={{
-											width: `${Math.min(100, campaign.percentageComplete)}%`,
-										}}
-									/>
-								</div>
-								<div className="flex flex-1 flex-col p-5 sm:p-6">
-									<h3 className="mb-2 line-clamp-2 text-lg font-semibold text-slate-900 transition-colors group-hover:text-emerald-800">
-										{campaign.title}
-									</h3>
-									{campaign.description ? (
-										<p className="mb-5 line-clamp-2 text-sm leading-relaxed text-slate-500">
-											{campaign.description}
-										</p>
-									) : (
-										<div className="mb-5" />
-									)}
+						{campaign.imageUrl?.trim() ? (
+							<div className="relative aspect-[16/9] bg-(--field-lilac)">
+								<Image
+									src={campaign.imageUrl.trim()}
+									alt=""
+									fill
+									sizes={
+										campaigns.length > 2
+											? '(max-width: 439px) 94vw, (max-width: 1079px) 46vw, (max-width: 1472px) 30vw, 430px'
+											: '(max-width: 439px) 94vw, (max-width: 1472px) 46vw, 650px'
+									}
+									className="object-cover"
+								/>
+							</div>
+						) : null}
 
-									<div className="mt-auto space-y-3">
-										<div className="flex items-end justify-between gap-3">
-											<div>
-												<p className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400">
-													{t('foundations.raised')}
-												</p>
-												<p className="text-base font-bold tabular-nums text-slate-900">
-													{formatUsd(campaign.raised)}
-												</p>
-											</div>
-											<p className="text-sm tabular-nums text-slate-500">
-												{t('foundations.ofGoal').replace('{goal}', formatUsd(campaign.goal))}
-											</p>
-										</div>
-
-										<div className="flex items-center gap-2 text-sm text-slate-500">
-											<Users className="h-4 w-4 shrink-0" aria-hidden="true" />
-											<span className="tabular-nums">
-												{t('foundations.supportersCount').replace(
-													'{count}',
-													String(campaign.investors),
-												)}
-											</span>
-											<span className="ml-auto inline-flex items-center gap-1 font-medium text-emerald-700">
-												{t('foundations.viewCampaign')}
-												<ArrowRight
-													className="h-4 w-4 transition-transform group-hover:translate-x-1"
-													aria-hidden="true"
-												/>
-											</span>
-										</div>
-									</div>
-								</div>
-							</article>
-						</Link>
-					</motion.div>
+						<div className="flex flex-1 flex-col p-5 sm:p-6">
+							<div className="flex items-start justify-between gap-3">
+								<h3 className="field-display wrap-break-word text-3xl group-hover:underline group-hover:underline-offset-4">
+									{campaign.title}
+								</h3>
+								<ArrowUpRight
+									aria-hidden="true"
+									className="mt-1 size-5 shrink-0 text-(--field-plum)"
+								/>
+							</div>
+							{campaign.description ? (
+								<p className="mt-3 line-clamp-2 text-sm leading-relaxed text-(--field-ink)/75">
+									{campaign.description}
+								</p>
+							) : null}
+							<div className="mt-auto pt-6">
+								<p className="flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums text-(--field-ink)/80">
+									<strong className="text-lg text-(--field-ink)">
+										{currency.format(campaign.raised)}
+									</strong>
+									{t('foundations.ofGoal').replace('{goal}', currency.format(campaign.goal))}
+								</p>
+								<progress
+									className="my-2 block h-2 w-full overflow-hidden rounded-full [&::-moz-progress-bar]:bg-(--field-plum) [&::-webkit-progress-bar]:bg-(--field-lilac) [&::-webkit-progress-value]:bg-(--field-plum)"
+									aria-label={t('foundations.raised')}
+									value={Math.max(0, Math.min(100, campaign.percentageComplete))}
+									max={100}
+								/>
+								<p className="mt-3 flex items-center gap-2 text-sm text-(--field-ink)/75">
+									<Users className="size-4 shrink-0" aria-hidden="true" />
+									{t('foundations.supportersCount').replace('{count}', String(campaign.investors))}
+								</p>
+							</div>
+						</div>
+					</Link>
 				))}
 			</div>
-		</motion.section>
+		</section>
 	)
 }
