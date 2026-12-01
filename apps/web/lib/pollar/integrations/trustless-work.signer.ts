@@ -12,5 +12,9 @@ export const signTrustlessWorkXdrWithPollar = async (client: PollarClient, unsig
 		throw new Error(outcome.message ?? outcome.details ?? 'Pollar signing failed')
 	}
 
+	if (outcome.status === 'cosign_pending') {
+		throw new Error('Pollar is awaiting approval for this transaction.')
+	}
+
 	return outcome
 }

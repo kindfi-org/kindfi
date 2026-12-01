@@ -1,7 +1,7 @@
 import { appEnvConfig } from '@packages/lib/config'
 import type { PollarClientConfig, StellarNetwork } from '@pollar/core'
 
-/** Client SDK origin — Pollar appends `/v2` internally. */
+/** Client SDK origin — Pollar appends `/v3` internally. */
 export const POLLAR_SDK_BASE_URL = 'https://sdk.api.pollar.xyz'
 
 export const getPollarClientConfig = (): PollarClientConfig => {

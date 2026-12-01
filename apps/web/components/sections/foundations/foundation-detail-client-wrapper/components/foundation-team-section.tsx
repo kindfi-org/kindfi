@@ -32,20 +32,14 @@ export function FoundationTeamSection({ slug, shouldReduceMotion }: FoundationTe
 			animate={{ opacity: 1, y: 0 }}
 			transition={{ delay: shouldReduceMotion ? 0 : 0.15, duration: 0.5 }}
 			aria-labelledby="foundation-team-heading"
-			className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm md:p-8"
+			className="rounded-2xl border border-(--field-line) bg-white p-6 shadow-sm md:p-8"
 		>
 			<div className="mb-6 flex items-start gap-3 sm:mb-8">
-				<div className="rounded-xl bg-emerald-600/10 p-2.5">
-					<Users className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+				<div className="rounded-xl bg-(--field-lilac) p-2.5">
+					<Users className="h-5 w-5 text-(--field-plum)" aria-hidden="true" />
 				</div>
 				<div>
-					<p className="mb-1 text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-700/80">
-						{t('foundations.teamEyebrow')}
-					</p>
-					<h2
-						id="foundation-team-heading"
-						className="text-2xl font-bold tracking-tight text-slate-900"
-					>
+					<h2 id="foundation-team-heading" className="field-display text-3xl sm:text-4xl">
 						{t('foundations.team')}
 					</h2>
 					<p className="mt-1 text-sm text-slate-500">{t('foundations.teamDescription')}</p>
