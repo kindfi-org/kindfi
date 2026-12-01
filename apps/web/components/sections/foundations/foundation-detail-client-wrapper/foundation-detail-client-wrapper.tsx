@@ -1,6 +1,7 @@
 'use client'
 
 import { useReducedMotion } from 'framer-motion'
+import { SITE_URL } from '~/lib/seo/structured-data'
 import { FoundationBreadcrumb } from './components/foundation-breadcrumb'
 import { FoundationCampaigns } from './components/foundation-campaigns'
 import { FoundationDetailSkeleton } from './components/foundation-detail-skeleton'
@@ -28,7 +29,6 @@ export function FoundationDetailClientWrapper({ slug }: FoundationDetailClientWr
 		error,
 		yearFounded,
 		formattedDonations,
-		shareUrl,
 		campaignsWithSlug,
 		isFounder,
 	} = useFoundationDetail(slug)
@@ -38,52 +38,64 @@ export function FoundationDetailClientWrapper({ slug }: FoundationDetailClientWr
 	}
 
 	if (error || !foundation) {
-		return <FoundationNotFound />
+		return (
+			<div className="field-wrap py-12">
+				<FoundationNotFound />
+			</div>
+		)
 	}
 
+	const featuredCampaign = campaignsWithSlug.find(
+		(campaign) => campaign.status === 'active' && campaign.imageUrl?.trim(),
+	)
+
 	return (
-		<div className="space-y-12 sm:space-y-14 md:space-y-16">
-			<div className="space-y-5">
-				<FoundationBreadcrumb />
-				<FoundationHero
-					foundation={foundation}
-					slug={slug}
-					yearFounded={yearFounded}
-					formattedDonations={formattedDonations}
-					shareUrl={shareUrl}
-					isFounder={isFounder}
-				/>
+		<>
+			<div className="border-b border-(--field-line) bg-(--field-paper)">
+				<div className="field-wrap py-6 sm:py-9">
+					<FoundationBreadcrumb />
+					<FoundationHero
+						foundation={foundation}
+						slug={slug}
+						yearFounded={yearFounded}
+						formattedDonations={formattedDonations}
+						shareUrl={`${SITE_URL}/foundations/${slug}`}
+						isFounder={isFounder}
+						hasCampaigns={campaignsWithSlug.length > 0}
+						featuredCampaign={featuredCampaign}
+					/>
+				</div>
 			</div>
 
-			<FoundationMissionVision foundation={foundation} shouldReduceMotion={shouldReduceMotion} />
+			<div className="field-wrap space-y-12 py-12 sm:space-y-16 sm:py-16">
+				<FoundationCampaigns campaigns={campaignsWithSlug} />
+				<FoundationStoryImpact foundation={foundation} />
+				<FoundationMissionVision foundation={foundation} />
 
-			<FoundationStoryImpact foundation={foundation} shouldReduceMotion={shouldReduceMotion} />
-
-			{foundation.milestones && foundation.milestones.length > 0 ? (
-				<FoundationMilestones
-					milestones={foundation.milestones}
-					shouldReduceMotion={shouldReduceMotion}
-				/>
-			) : null}
-
-			<FoundationCampaigns campaigns={campaignsWithSlug} shouldReduceMotion={shouldReduceMotion} />
-
-			<FoundationTeamSection slug={slug} shouldReduceMotion={shouldReduceMotion} />
-
-			<div className="grid gap-5 md:grid-cols-2">
-				{foundation.founder ? (
-					<FoundationFounderCard
-						founder={foundation.founder}
+				{foundation.milestones && foundation.milestones.length > 0 ? (
+					<FoundationMilestones
+						milestones={foundation.milestones}
 						shouldReduceMotion={shouldReduceMotion}
 					/>
 				) : null}
 
-				<FoundationConnectCard
-					websiteUrl={foundation.websiteUrl}
-					socialLinks={foundation.socialLinks}
-					shouldReduceMotion={shouldReduceMotion}
-				/>
+				<FoundationTeamSection slug={slug} shouldReduceMotion={shouldReduceMotion} />
+
+				<div className="grid gap-6 md:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] empty:hidden">
+					{foundation.founder ? (
+						<FoundationFounderCard
+							founder={foundation.founder}
+							shouldReduceMotion={shouldReduceMotion}
+						/>
+					) : null}
+
+					<FoundationConnectCard
+						websiteUrl={foundation.websiteUrl}
+						socialLinks={foundation.socialLinks}
+						shouldReduceMotion={shouldReduceMotion}
+					/>
+				</div>
 			</div>
-		</div>
+		</>
 	)
 }

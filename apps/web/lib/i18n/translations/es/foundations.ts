@@ -61,6 +61,7 @@ export const foundations = {
 	campaignsCountMany: '{count} campañas',
 	ofGoal: 'de {goal}',
 	supportersCount: '{count} apoyos',
+	viewCampaigns: 'Ver campañas',
 	viewCampaign: 'Ver',
 	milestonesEyebrow: 'Historial',
 	keyMilestones: 'Hitos clave',
