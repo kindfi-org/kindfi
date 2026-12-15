@@ -31,7 +31,7 @@ export function NewsArticleIntro({
 					<li>
 						<Link
 							href="/news"
-							className="inline-flex items-center gap-1 font-medium transition-colors hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md"
+							className="inline-flex items-center gap-1 font-medium transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md"
 						>
 							<ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
 							{t('news.articleBreadcrumb')}
@@ -45,7 +45,7 @@ export function NewsArticleIntro({
 							<li>
 								<Link
 									href={`/news/category/${encodeURIComponent(category)}`}
-									className="font-medium transition-colors hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md"
+									className="font-medium transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md"
 								>
 									{formatNewsCategoryLabel(category)}
 								</Link>
@@ -55,23 +55,10 @@ export function NewsArticleIntro({
 				</ol>
 			</nav>
 
-			<div className="mb-4 flex flex-wrap items-center gap-3 text-xs font-medium uppercase tracking-[0.14em] text-slate-500">
-				<time dateTime={date}>{formatDate(date)}</time>
-				{category ? (
-					<>
-						<span className="text-slate-300" aria-hidden>
-							·
-						</span>
-						<span className="normal-case tracking-normal text-emerald-700">
-							{formatNewsCategoryLabel(category)}
-						</span>
-					</>
-				) : null}
-			</div>
-
-			<h1 className="text-balance text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
-				{title}
-			</h1>
+			<time className="mb-3 block text-sm text-muted-foreground" dateTime={date}>
+				{formatDate(date)}
+			</time>
+			<h1 className="field-display">{title}</h1>
 			<p className="mt-4 text-lg leading-relaxed text-muted-foreground">{description}</p>
 		</div>
 	)

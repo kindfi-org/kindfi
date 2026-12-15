@@ -59,6 +59,7 @@ export function I18nProvider({ children }: I18nProviderProps) {
 		const savedLanguage = safeLocalStorageGet('language') as Language
 		if (savedLanguage && (savedLanguage === 'en' || savedLanguage === 'es')) {
 			setLocaleCookie(savedLanguage)
+			document.documentElement.lang = savedLanguage
 			const timer = setTimeout(() => {
 				setLanguageState(savedLanguage)
 			}, 0)

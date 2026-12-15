@@ -4,7 +4,7 @@ import { isSmartAccountEnabled } from '@packages/lib/smart-account'
 import { createSupabaseBrowserClient } from '@packages/lib/supabase-client'
 import { ExternalLink, Link2, LogOut, Unlink, User as UserIcon, Vote, Wallet } from 'lucide-react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import type { User } from 'next-auth'
 import { signOut } from 'next-auth/react'
 import { useState } from 'react'
@@ -16,7 +16,7 @@ import { useWallet } from '~/hooks/contexts/use-stellar-wallet.context'
 import { useI18n } from '~/lib/i18n/context'
 import { isPollarOnboardedUser } from '~/lib/pollar/is-pollar-onboarded-user'
 import { signOutPollar } from '~/lib/pollar/sign-out-pollar'
-import { cn, getAvatarFallback } from '~/lib/utils'
+import { getAvatarFallback } from '~/lib/utils'
 import { getStellarExplorerAddressUrl } from '~/lib/utils/escrow/stellar-explorer'
 import { resolveSmartAccountAddress } from '~/lib/utils/wallet-address'
 
@@ -50,91 +50,7 @@ const WalletCopyButton = ({ address, className }: { address: string; className?:
 	)
 }
 
-export const MobileNavigation = () => {
-	const pathname = usePathname()
-	const { t } = useI18n()
-
-	const isActive = (path: string) => {
-		if (path === '/projects') {
-			return pathname === '/projects' || pathname?.startsWith('/projects/')
-		}
-		if (path === '/foundations') {
-			return pathname === '/foundations' || pathname?.startsWith('/foundations/')
-		}
-		if (path === '/about') {
-			return pathname === '/about'
-		}
-		if (path === '/news') {
-			return pathname?.startsWith('/news')
-		}
-		if (path === '/governance') {
-			return pathname === '/governance' || pathname?.startsWith('/governance/')
-		}
-		return false
-	}
-
-	return (
-		<nav className="flex flex-col space-y-1">
-			<Link
-				href="/projects"
-				className={cn(
-					'text-sm font-medium transition-colors px-3 py-2 rounded-md',
-					isActive('/projects')
-						? 'bg-green-900/10 text-green-900 font-semibold'
-						: 'hover:bg-green-900/10 hover:text-green-900',
-				)}
-			>
-				{t('nav.projects')}
-			</Link>
-			<Link
-				href="/foundations"
-				className={cn(
-					'text-sm font-medium transition-colors px-3 py-2 rounded-md',
-					isActive('/foundations')
-						? 'bg-green-900/10 text-green-900 font-semibold'
-						: 'hover:bg-green-900/10 hover:text-green-900',
-				)}
-			>
-				{t('nav.foundations')}
-			</Link>
-			<Link
-				href="/governance"
-				className={cn(
-					'text-sm font-medium transition-colors px-3 py-2 rounded-md',
-					isActive('/governance')
-						? 'bg-green-900/10 text-green-900 font-semibold'
-						: 'hover:bg-green-900/10 hover:text-green-900',
-				)}
-			>
-				{t('nav.governance')}
-			</Link>
-			<Link
-				href="/about"
-				className={cn(
-					'text-sm font-medium transition-colors px-3 py-2 rounded-md',
-					isActive('/about')
-						? 'bg-green-900/10 text-green-900 font-semibold'
-						: 'hover:bg-green-900/10 hover:text-green-900',
-				)}
-			>
-				{t('nav.about')}
-			</Link>
-			<Link
-				href="/news"
-				className={cn(
-					'text-sm font-medium transition-colors px-3 py-2 rounded-md',
-					isActive('/news')
-						? 'bg-green-900/10 text-green-900 font-semibold'
-						: 'hover:bg-green-900/10 hover:text-green-900',
-				)}
-			>
-				{t('nav.news')}
-			</Link>
-		</nav>
-	)
-}
-
-export const MobileUserMenu = ({ user }: { user: User }) => {
+export const MobileUserMenu = ({ user, onNavigate }: { user: User; onNavigate: () => void }) => {
 	const router = useRouter()
 	const { t } = useI18n()
 	const {
@@ -268,18 +184,18 @@ export const MobileUserMenu = ({ user }: { user: User }) => {
 						</Button>
 					)
 				) : null}
-				<Link href="/profile">
-					<Button variant="ghost" className="w-full justify-start font-medium">
+				<Button asChild variant="ghost" className="w-full justify-start font-medium">
+					<Link href="/profile" onClick={onNavigate}>
 						<UserIcon className="mr-2 h-4 w-4" />
 						{t('nav.dashboard')}
-					</Button>
-				</Link>
-				<Link href="/governance">
-					<Button variant="ghost" className="w-full justify-start font-medium">
+					</Link>
+				</Button>
+				<Button asChild variant="ghost" className="w-full justify-start font-medium">
+					<Link href="/governance" onClick={onNavigate}>
 						<Vote className="mr-2 h-4 w-4 text-emerald-600" />
 						{t('nav.governance')}
-					</Button>
-				</Link>
+					</Link>
+				</Button>
 				<Button
 					variant="ghost"
 					className="w-full justify-start font-medium text-destructive hover:text-destructive"
@@ -291,24 +207,6 @@ export const MobileUserMenu = ({ user }: { user: User }) => {
 					{isSigningOut ? t('auth.signingOut') : t('nav.closeSession')}
 				</Button>
 			</div>
-		</div>
-	)
-}
-
-export const MobileAuthButtons = () => {
-	const { t } = useI18n()
-	return (
-		<div className="flex flex-col space-y-2 pt-4 border-t">
-			<Link href="/sign-in">
-				<Button variant="ghost" className="w-full justify-start font-medium">
-					{t('nav.signIn')}
-				</Button>
-			</Link>
-			<Link href="/sign-up">
-				<Button variant="default" className="w-full justify-start font-medium">
-					{t('nav.signUp')}
-				</Button>
-			</Link>
 		</div>
 	)
 }

@@ -94,7 +94,7 @@ export function CategoryBadge({
 			<span
 				className={cn(
 					'overflow-hidden text-ellipsis whitespace-nowrap',
-					isInteractive ? 'max-w-40 sm:max-w-full' : 'max-w-22.5 sm:max-w-full',
+					isInteractive ? 'max-w-full' : 'max-w-22.5 sm:max-w-full',
 				)}
 				title={category.name}
 			>
@@ -104,11 +104,11 @@ export function CategoryBadge({
 	)
 
 	const filterClassName = cn(
-		'inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-[transform,colors]',
-		isInteractive && 'cursor-pointer hover:scale-105 active:scale-95',
+		'inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors',
+		isInteractive && 'cursor-pointer',
 		selected
 			? `${textColor} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2`
-			: 'border bg-white text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
+			: 'border bg-card text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
 		!isInteractive && 'cursor-default',
 		className,
 	)

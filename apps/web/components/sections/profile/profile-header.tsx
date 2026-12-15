@@ -60,15 +60,15 @@ export function ProfileHeader({
 	return (
 		<motion.div {...profileFadeUp(0)}>
 			<ProfileSurfaceCard padding="lg" className="relative overflow-hidden">
-				<div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-emerald-50/80 to-transparent" />
+				<div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-accent" />
 
 				<div className="relative flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
 					<div className="flex flex-col gap-5 sm:flex-row sm:items-start">
 						<div className="relative shrink-0">
-							<div className="absolute -inset-1 rounded-full bg-gradient-to-br from-emerald-400/40 via-teal-300/20 to-indigo-300/30 blur-sm" />
+							<div className="absolute -inset-1 rounded-full bg-primary/15" />
 							<Avatar className="relative h-24 w-24 border-4 border-white shadow-lg sm:h-28 sm:w-28">
 								<AvatarImage src={imageUrl || undefined} alt={displayName} />
-								<AvatarFallback className="bg-gradient-to-br from-emerald-600 to-teal-700 text-2xl font-bold text-white">
+								<AvatarFallback className="bg-primary text-2xl font-bold text-white">
 									{initials}
 								</AvatarFallback>
 							</Avatar>
@@ -79,9 +79,7 @@ export function ProfileHeader({
 								<p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-700/80">
 									{t('profile.eyebrow')}
 								</p>
-								<h1 className="text-balance text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
-									{displayName}
-								</h1>
+								<h1 className="field-display text-4xl sm:text-6xl">{displayName}</h1>
 								{bio ? (
 									<p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
 										{bio}

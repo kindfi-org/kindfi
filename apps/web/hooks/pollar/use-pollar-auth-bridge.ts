@@ -11,9 +11,21 @@ import { trackOnboardingPath } from '~/lib/pollar/analytics'
 import { clearPollarSession } from '~/lib/pollar/clear-pollar-session'
 import { collectPollarClientSessionProof } from '~/lib/pollar/collect-client-session'
 import {
+	decidePollarBridge,
+	type PollarBridgeDecisionInput,
+} from '~/lib/pollar/pollar-auth-bridge-decision'
+import {
+	armPollarLoginAttempt,
+	claimPollarBridgeNavigation,
 	getBridgedPollarUserId,
+	getPollarBridgeInFlight,
+	isPollarBridgeNavigationCoolingDown,
 	setBridgedPollarUserId,
+	setPollarBridgeInFlight,
 } from '~/lib/pollar/reset-pollar-auth-bridge-state'
+import { resolveSafeCallbackUrl } from '~/lib/utils/safe-redirect'
+
+const AUTH_PAGE_PATHS = new Set(['/sign-in', '/sign-up', '/reset-password', '/reset-account'])
 
 /**
  * Pollar's LoginModal auto-closes when auth state is `authenticated` (replayed on
@@ -24,21 +36,78 @@ const preparePollarInteractiveLogin = async (client: PollarClient): Promise<void
 	await client.ready()
 }
 
+const readPollarAuthSnapshot = (client: PollarClient) => {
+	const authState = client.getAuthState()
+	if (authState.step !== 'authenticated' || !authState.verified) {
+		return {
+			verifiedAuthenticated: false,
+			pollarUserId: null,
+			walletAddress: null,
+			walletProvisioning: null,
+		}
+	}
+
+	const pollarUserId = authState.session.userId ?? authState.session.user.id ?? null
+	const provisioning = authState.session.wallet?.provisioning ?? null
+
+	return {
+		verifiedAuthenticated: true,
+		pollarUserId,
+		walletAddress: authState.session.wallet?.address ?? null,
+		walletProvisioning: provisioning,
+	}
+}
+
+const resolvePostLoginHref = (): string => {
+	if (typeof window === 'undefined') {
+		return '/profile'
+	}
+
+	const callbackUrl = new URLSearchParams(window.location.search).get('callbackUrl')
+	const href = resolveSafeCallbackUrl(callbackUrl, '/profile')
+	const pathname = href.split('?')[0] ?? href
+	if (AUTH_PAGE_PATHS.has(pathname)) {
+		return '/profile'
+	}
+	return href
+}
+
+const navigateOnce = (href: string): void => {
+	if (!claimPollarBridgeNavigation()) {
+		return
+	}
+	window.location.assign(href)
+}
+
 export const usePollarAuthBridge = () => {
 	const { t } = useI18n()
 	const { data: session } = useSession()
 	const { isAuthenticated, verified, login, getClient, openLoginModal, configStatus } = usePollar()
 	const [isBridging, setIsBridging] = useState(false)
-	const loginStartedRef = useRef(false)
-	const bridgeInFlightRef = useRef(false)
+	const loginIntentRef = useRef(false)
+	const failureReportedRef = useRef(false)
+
+	const reportBridgeFailure = useCallback(
+		(error: unknown) => {
+			if (failureReportedRef.current) {
+				return
+			}
+			failureReportedRef.current = true
+			loginIntentRef.current = false
+			toast.error(t('auth.pollarBridgeError'), {
+				description: error instanceof Error ? error.message : undefined,
+			})
+		},
+		[t],
+	)
 
 	const bridgeToKindFiSession = useCallback(
 		async (options?: { linkToExistingUserId?: string }) => {
-			if (bridgeInFlightRef.current) {
+			if (getPollarBridgeInFlight() || isPollarBridgeNavigationCoolingDown()) {
 				return
 			}
 
-			bridgeInFlightRef.current = true
+			setPollarBridgeInFlight(true)
 			setIsBridging(true)
 			try {
 				const client = getClient()
@@ -47,7 +116,6 @@ export const usePollarAuthBridge = () => {
 
 				if (
 					getBridgedPollarUserId() === sessionProof.pollarUserId &&
-					session?.user?.id &&
 					!options?.linkToExistingUserId
 				) {
 					return
@@ -85,65 +153,74 @@ export const usePollarAuthBridge = () => {
 				}
 
 				setBridgedPollarUserId(sessionProof.pollarUserId)
-				loginStartedRef.current = false
+				loginIntentRef.current = false
+				failureReportedRef.current = false
 
 				toast.success(t('auth.pollarBridgeSuccess'))
 				trackOnboardingPath('pollar', 'signup_completed')
-				window.location.href = sessionResult.redirect || '/profile'
+				navigateOnce(sessionResult.redirect || '/profile')
 			} catch (error) {
-				toast.error(t('auth.pollarBridgeError'), {
-					description: error instanceof Error ? error.message : undefined,
-				})
+				setBridgedPollarUserId(null)
+				reportBridgeFailure(error)
 				throw error
 			} finally {
-				bridgeInFlightRef.current = false
+				setPollarBridgeInFlight(false)
 				setIsBridging(false)
 			}
 		},
-		[getClient, session?.user?.id, t],
+		[getClient, reportBridgeFailure, t],
 	)
 
-	const tryAutoBridge = useCallback(
-		(linkToExistingUserId?: string) => {
+	const runBridgeDecision = useCallback(
+		(explicitLinkUserId?: string) => {
 			const client = getClient()
-			const authState = client.getAuthState()
-			if (authState.step !== 'authenticated' || !authState.verified) {
+			const snapshot = readPollarAuthSnapshot(client)
+			const decision = decidePollarBridge({
+				...snapshot,
+				loginIntent: loginIntentRef.current,
+				explicitLinkUserId,
+				sessionUserId: session?.user?.id ?? null,
+				sessionOnboardingProvider: session?.user?.onboardingProvider ?? null,
+				bridgedPollarUserId: getBridgedPollarUserId(),
+				bridgeInFlight: getPollarBridgeInFlight(),
+				navigationCoolingDown: isPollarBridgeNavigationCoolingDown(),
+				redirectHref: resolvePostLoginHref(),
+			} satisfies PollarBridgeDecisionInput)
+
+			if (decision.type === 'wait') {
 				return
 			}
 
-			const pollarUserId = authState.session?.userId ?? authState.session?.user?.id ?? null
-			if (!pollarUserId) {
+			if (decision.type === 'fail') {
+				reportBridgeFailure(new Error('Pollar could not finish creating your wallet.'))
 				return
 			}
 
-			const shouldBridge =
-				loginStartedRef.current || Boolean(linkToExistingUserId) || Boolean(session?.user?.id)
-
-			if (!shouldBridge) {
+			if (decision.type === 'redirect') {
+				setBridgedPollarUserId(snapshot.pollarUserId)
+				navigateOnce(decision.href)
 				return
 			}
 
-			if (getBridgedPollarUserId() === pollarUserId && session?.user?.id && !linkToExistingUserId) {
+			if (decision.type !== 'bridge') {
 				return
 			}
 
-			if (
-				session?.user?.onboardingProvider === 'pollar' &&
-				session.user.id &&
-				!linkToExistingUserId
-			) {
-				setBridgedPollarUserId(pollarUserId)
-				loginStartedRef.current = false
-				return
-			}
-
-			void bridgeToKindFiSession(linkToExistingUserId ? { linkToExistingUserId } : undefined).catch(
-				() => {
-					// Errors are surfaced via toast in bridgeToKindFiSession.
-				},
-			)
+			void bridgeToKindFiSession(
+				decision.linkToExistingUserId
+					? { linkToExistingUserId: decision.linkToExistingUserId }
+					: undefined,
+			).catch(() => {
+				// Errors are surfaced via toast in bridgeToKindFiSession.
+			})
 		},
-		[bridgeToKindFiSession, getClient, session?.user?.id, session?.user?.onboardingProvider],
+		[
+			bridgeToKindFiSession,
+			getClient,
+			reportBridgeFailure,
+			session?.user?.id,
+			session?.user?.onboardingProvider,
+		],
 	)
 
 	// Bridge once the SDK confirms the session server-side (`verified`).
@@ -159,13 +236,17 @@ export const usePollarAuthBridge = () => {
 			if (cancelled) {
 				return
 			}
-			tryAutoBridge(session?.user?.id)
+			runBridgeDecision()
 		}
 
 		const unsubscribe = client.onAuthStateChange((state) => {
 			if (state.step === 'authenticated' && state.verified) {
 				handleAuthState()
 			}
+		})
+
+		const unsubscribeWallet = client.onWalletStateChange?.(() => {
+			handleAuthState()
 		})
 
 		void client.ready().then(() => {
@@ -177,8 +258,9 @@ export const usePollarAuthBridge = () => {
 		return () => {
 			cancelled = true
 			unsubscribe()
+			unsubscribeWallet?.()
 		}
-	}, [configStatus, getClient, session?.user?.id, tryAutoBridge])
+	}, [configStatus, getClient, runBridgeDecision])
 
 	const loginWithPollar = useCallback(
 		async (provider: 'google' | 'github' | 'email', email?: string) => {
@@ -191,7 +273,9 @@ export const usePollarAuthBridge = () => {
 
 			const client = getClient()
 
-			loginStartedRef.current = true
+			armPollarLoginAttempt()
+			loginIntentRef.current = true
+			failureReportedRef.current = false
 			trackOnboardingPath('pollar', 'signup_started')
 
 			await preparePollarInteractiveLogin(client)
@@ -220,12 +304,14 @@ export const usePollarAuthBridge = () => {
 		if (!session?.user?.id) {
 			throw new Error('Sign in to link your Pollar wallet')
 		}
-		loginStartedRef.current = true
+		armPollarLoginAttempt()
+		loginIntentRef.current = true
+		failureReportedRef.current = false
 		await bridgeToKindFiSession({ linkToExistingUserId: session.user.id })
 	}, [bridgeToKindFiSession, session?.user?.id])
 
 	const shouldAutoBridge =
-		isAuthenticated && verified && (loginStartedRef.current || Boolean(session?.user?.id))
+		isAuthenticated && verified && (loginIntentRef.current || Boolean(session?.user?.id))
 
 	return {
 		isPollarAuthenticated: shouldAutoBridge,

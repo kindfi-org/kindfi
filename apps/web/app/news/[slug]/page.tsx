@@ -76,12 +76,8 @@ export default async function NewsPostPage({ params }: PageProps) {
 					{ name: fm.title, url: `/news/${slug}` },
 				])}
 			/>
-			<main className="min-h-screen bg-white" aria-label="News article">
-				<section className="relative isolate overflow-hidden border-b border-slate-200/60 bg-[#fafbfc] py-10 sm:py-14 lg:py-16">
-					<div className="pointer-events-none absolute inset-0">
-						<div className="absolute inset-0 bg-grid-slate-100/60 [mask-image:radial-gradient(ellipse_at_center,white,transparent_72%)]" />
-						<div className="absolute -right-24 top-0 h-64 w-64 rounded-full bg-emerald-200/30 blur-3xl" />
-					</div>
+			<div className="min-h-screen bg-background">
+				<section className="field-masthead field-masthead-lilac py-10 sm:py-14 lg:py-16">
 					<SectionContainer maxWidth="4xl" className="relative">
 						<NewsArticleIntro
 							title={fm.title}
@@ -98,7 +94,7 @@ export default async function NewsPostPage({ params }: PageProps) {
 				<SectionContainer maxWidth="4xl" className="py-10 sm:py-14 lg:py-16">
 					<article className="mx-auto max-w-3xl">
 						{fm.image ? (
-							<div className="relative mb-8 h-64 w-full overflow-hidden rounded-2xl border border-slate-200/80 md:h-80">
+							<div className="relative mb-8 aspect-video w-full overflow-hidden rounded-md bg-accent">
 								<Image
 									src={fm.image}
 									alt={fm.title}
@@ -110,7 +106,7 @@ export default async function NewsPostPage({ params }: PageProps) {
 							</div>
 						) : null}
 
-						<div className="prose prose-neutral max-w-none prose-headings:text-slate-900 prose-a:text-emerald-800">
+						<div className="prose prose-neutral max-w-none prose-headings:text-foreground prose-a:text-primary">
 							<MDXRemote
 								source={raw.body}
 								components={mdxComponents as never}
@@ -128,11 +124,11 @@ export default async function NewsPostPage({ params }: PageProps) {
 						</div>
 
 						{fm.tags?.length || fm.category ? (
-							<div className="mt-10 flex flex-wrap items-center gap-2 border-t border-slate-200/60 pt-8">
+							<div className="mt-10 flex flex-wrap items-center gap-2 border-t pt-8">
 								{fm.category ? (
 									<Link
 										href={`/news/category/${encodeURIComponent(fm.category)}`}
-										className="rounded-full border border-emerald-200/80 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+										className="rounded-full border bg-accent px-3 py-1 text-sm font-medium text-primary hover:border-primary"
 									>
 										{formatNewsCategoryLabel(fm.category)}
 									</Link>
@@ -141,7 +137,7 @@ export default async function NewsPostPage({ params }: PageProps) {
 									<Link
 										key={tag}
 										href={`/news/tag/${encodeURIComponent(tag)}`}
-										className="rounded-full border border-slate-200/80 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-200/80 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+										className="rounded-full border bg-card px-3 py-1 text-sm font-medium hover:border-primary hover:bg-accent"
 									>
 										#{tag}
 									</Link>
@@ -152,7 +148,7 @@ export default async function NewsPostPage({ params }: PageProps) {
 				</SectionContainer>
 
 				<NewsRelated posts={relatedPosts} />
-			</main>
+			</div>
 		</>
 	)
 }

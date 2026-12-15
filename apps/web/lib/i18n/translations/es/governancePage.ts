@@ -1,4 +1,7 @@
 export const governancePage = {
+	retry: 'Volver a intentar',
+	participationLabel: 'Fondo comunitario y requisitos para votar',
+	roundsLoadError: 'No se pudieron cargar las rondas de votación.',
 	eyebrow: 'Voz comunitaria',
 	title: 'Decide hacia dónde',
 	titleHighlight: 'va la bondad',

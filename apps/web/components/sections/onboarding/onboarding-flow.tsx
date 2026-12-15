@@ -57,7 +57,7 @@ export function OnboardingFlow({
 	}
 
 	return (
-		<div className="mx-auto flex min-h-[70vh] w-full max-w-2xl flex-col justify-center px-4 py-10 sm:py-16">
+		<div className="field-onboarding mx-auto flex min-h-[70vh] w-full max-w-2xl flex-col justify-center px-5 py-10 sm:py-16">
 			<div className="mb-8" aria-live="polite">
 				<div className="mb-2 flex items-center justify-between text-sm text-muted-foreground">
 					<span>{t('onboarding.progressLabel')}</span>
@@ -68,7 +68,7 @@ export function OnboardingFlow({
 				<Progress
 					value={progressValue}
 					aria-label={t('onboarding.progressLabel')}
-					className="h-2"
+					className="h-2 bg-accent"
 				/>
 			</div>
 

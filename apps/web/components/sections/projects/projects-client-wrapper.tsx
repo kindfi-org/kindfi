@@ -12,7 +12,6 @@ import {
 	ProjectCardGridSkeleton,
 	ProjectCardListSkeleton,
 } from '~/components/sections/projects/skeletons'
-import { SectionContainer } from '~/components/shared/section-container'
 import { usePaginatedProjects } from '~/hooks/projects/use-paginated-projects'
 import { useI18n } from '~/lib/i18n'
 import { projectThumbnailLoadingForIndex } from '~/lib/projects/project-thumbnail-loading'
@@ -138,17 +137,17 @@ export function ProjectsClientWrapper() {
 	// ─── Error state ───────────────────────────────────────────────────────────
 	if (projectError || categoryError) {
 		return (
-			<SectionContainer className="py-16">
+			<div className="field-wrap py-12">
 				<div className="rounded-2xl border border-destructive/20 bg-destructive/5 px-6 py-8 text-center text-destructive">
 					{t('common.error')}: {projectError?.message || categoryError?.message}
 				</div>
-			</SectionContainer>
+			</div>
 		)
 	}
 
 	return (
-		<section id="projects-results" className="bg-white pb-10 pt-2 sm:pb-12 md:pb-14">
-			<SectionContainer withPadding={false} className="px-4 sm:px-6 lg:px-8">
+		<section id="projects-results" className="bg-background pb-10 pt-2 sm:pb-12 md:pb-14">
+			<div className="field-wrap">
 				<CategoryTicker
 					categories={categories}
 					selectedCategories={selectedCategories}
@@ -158,12 +157,7 @@ export function ProjectsClientWrapper() {
 				/>
 
 				<div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-					<div>
-						<p className="text-xs font-medium uppercase tracking-[0.14em] text-emerald-700/80">
-							{t('nav.exploreProjects')}
-						</p>
-						<p className="mt-1 text-lg font-semibold text-slate-900">{resultsLabel}</p>
-					</div>
+					<p className="font-semibold tabular-nums">{resultsLabel}</p>
 					<div className="flex flex-wrap items-center gap-3">
 						<SortDropdown value={sortOption} onChange={handleSortChange} />
 						<ViewToggle viewMode={viewMode} onViewModeChange={setViewMode} />
@@ -180,13 +174,7 @@ export function ProjectsClientWrapper() {
 					>
 						{isLoadingProjects ? (
 							/* ── Skeleton placeholders while first page loads ── */
-							<div
-								className={
-									viewMode === 'grid'
-										? 'grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3'
-										: 'flex flex-col gap-6'
-								}
-							>
+							<div className={viewMode === 'grid' ? 'field-project-grid' : 'flex flex-col gap-6'}>
 								{Array.from({ length: 6 }).map((_, i) =>
 									viewMode === 'grid' ? (
 										// biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholders
@@ -205,7 +193,7 @@ export function ProjectsClientWrapper() {
 						) : viewMode === 'grid' ? (
 							/* ── Grid view ── */
 							<div
-								className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3"
+								className="field-project-grid"
 								role="feed"
 								aria-label="Projects grid view"
 								aria-busy={isFetchingNextPage}
@@ -274,7 +262,7 @@ export function ProjectsClientWrapper() {
 						hasMore={!!hasNextPage}
 					/>
 				)}
-			</SectionContainer>
+			</div>
 		</section>
 	)
 }

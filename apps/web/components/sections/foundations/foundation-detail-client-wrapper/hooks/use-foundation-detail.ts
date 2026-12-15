@@ -30,22 +30,14 @@ export function useFoundationDetail(slug: string) {
 	const formattedDonations = useMemo(
 		() =>
 			foundation
-				? new Intl.NumberFormat('en-US', {
+				? new Intl.NumberFormat(language, {
 						style: 'currency',
 						currency: 'USD',
 						minimumFractionDigits: 0,
 						maximumFractionDigits: 0,
 					}).format(foundation.totalDonationsReceived)
 				: '$0',
-		[foundation],
-	)
-
-	const shareUrl = useMemo(
-		() =>
-			typeof window !== 'undefined'
-				? window.location.href
-				: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/foundations/${slug}`,
-		[slug],
+		[foundation, language],
 	)
 
 	const campaignsWithSlug = useMemo(
@@ -62,7 +54,6 @@ export function useFoundationDetail(slug: string) {
 		error,
 		yearFounded,
 		formattedDonations,
-		shareUrl,
 		campaignsWithSlug,
 		isFounder,
 	}

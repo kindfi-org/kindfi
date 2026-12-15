@@ -17,14 +17,15 @@ export function NewsCategoryNav({ categories, className }: NewsCategoryNavProps)
 
 	return (
 		<nav
-			className={cn('mb-10 flex flex-wrap gap-2 sm:mb-12', className)}
+			className={cn('flex flex-wrap items-center gap-2 border-b pb-5', className)}
 			aria-label={t('news.browseCategories')}
 		>
+			<span className="mr-2 text-sm font-semibold">{t('news.browseCategories')}</span>
 			{categories.map((cat) => (
 				<Link
 					key={cat}
 					href={`/news/category/${encodeURIComponent(cat)}`}
-					className="rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-emerald-200/80 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+					className="rounded-full border bg-card px-4 py-2 text-sm font-medium hover:border-primary hover:bg-accent"
 				>
 					{formatNewsCategoryLabel(cat)}
 				</Link>

@@ -68,14 +68,11 @@ export function FoundationsClientWrapper() {
 	}
 
 	return (
-		<section id="foundations-results" className="bg-white pb-10 pt-2 sm:pb-12 md:pb-14">
+		<section id="foundations-results" className="bg-white py-10 sm:py-12 md:py-14">
 			<SectionContainer withPadding={false} className="px-4 sm:px-6 lg:px-8">
-				<div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+				<div className="mb-6 flex flex-col gap-4 border-b border-(--field-line) pb-4 md:flex-row md:items-center md:justify-between">
 					<div>
-						<p className="text-xs font-medium uppercase tracking-[0.14em] text-emerald-700/80">
-							{t('foundations.resultsEyebrow')}
-						</p>
-						<p className="mt-1 text-lg font-semibold text-slate-900">
+						<p className="text-base font-semibold text-(--field-ink)">
 							{isLoading ? t('foundations.loading') : formatResultsCount(foundations.length, t)}
 						</p>
 					</div>

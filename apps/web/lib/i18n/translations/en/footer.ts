@@ -1,7 +1,7 @@
 export const footer = {
 	brandEyebrow: 'Social impact on Stellar',
 	description:
-		'The first Web3 platform connecting supporters to impactful causes while driving blockchain adoption for social and environmental change.',
+		'Support community-led projects across Latin America and follow their progress, milestone by milestone.',
 	platform: 'Platform',
 	getInvolved: 'Get involved',
 	projects: 'Projects',

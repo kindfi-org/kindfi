@@ -92,7 +92,7 @@ export default async function ProjectsPage({
 				])}
 			/>
 			<HydrationBoundary state={dehydratedState}>
-				<ProjectsHero categorySlugs={categorySlugs} sortSlug={sortSlug} />
+				<ProjectsHero />
 				<ProjectsClientWrapper />
 			</HydrationBoundary>
 		</>

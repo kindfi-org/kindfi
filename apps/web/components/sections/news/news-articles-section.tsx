@@ -20,14 +20,11 @@ export function NewsArticlesSection({ articles }: NewsArticlesSectionProps) {
 
 	return (
 		<section aria-labelledby="news-all-heading">
-			<h2
-				id="news-all-heading"
-				className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl"
-			>
+			<h2 id="news-all-heading" className="field-display text-4xl md:text-6xl">
 				{t('news.allArticles')}
 			</h2>
 			<p className="mt-1 text-sm text-muted-foreground sm:text-base">{countLabel}</p>
-			<ul className="mt-8 grid list-none grid-cols-1 gap-6 p-0 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
+			<ul className="news-grid mt-6">
 				{articles.map((update) => (
 					<li key={update.slug} className="min-w-0">
 						<NewsCard update={update} showCategory />
