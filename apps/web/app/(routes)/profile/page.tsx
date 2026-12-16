@@ -1,5 +1,4 @@
 import { isSmartAccountEnabled } from '@packages/lib/smart-account'
-import { createSupabaseServerClient } from '@packages/lib/supabase-server'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth'
@@ -9,6 +8,7 @@ import { ProfileDashboard } from '~/components/sections/profile/profile-dashboar
 import { nextAuthOption } from '~/lib/auth/auth-options'
 import { getCanonicalKycStatusForUser } from '~/lib/kyc/session-service'
 import { requireCompletedOnboarding } from '~/lib/onboarding/guard'
+import { type AccountProfileRow, loadAccountProfile } from '~/lib/onboarding/load-account-profile'
 import { resolveSmartAccountAddress } from '~/lib/utils/wallet-address'
 
 /** Set NEXT_PUBLIC_DASHBOARD_V2=true in .env to enable the new dashboard layout. */
@@ -32,10 +32,32 @@ interface ProfilePageProps {
 	}>
 }
 
+const profileFromSession = (sessionUser: {
+	role?: string
+	name?: string | null
+	image?: string | null
+	onboardingProvider?: string
+	wallet?: { address: string; provider: string }
+}): AccountProfileRow => ({
+	role: (sessionUser.role as AccountProfileRow['role']) ?? null,
+	display_name: sessionUser.name ?? null,
+	bio: null,
+	image_url: sessionUser.image ?? null,
+	slug: null,
+	created_at: new Date().toISOString(),
+	onboarding_provider: sessionUser.onboardingProvider === 'pollar' ? 'pollar' : 'legacy_passkey',
+	pollar_wallet_address:
+		sessionUser.wallet?.provider === 'pollar' ? sessionUser.wallet.address : null,
+	external_wallet_address: null,
+	product_tour_completed_at: null,
+	onboarding_step: null,
+	onboarding_completed_at: null,
+})
+
 export default async function ProfilePage({ searchParams }: ProfilePageProps) {
 	const session = await getServerSession(nextAuthOption)
-	if (!session?.user) {
-		redirect('/sign-in')
+	if (!session?.user?.id) {
+		redirect('/sign-in?callbackUrl=/profile')
 	}
 
 	await requireCompletedOnboarding('/profile')
@@ -44,19 +66,11 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
 	const kycCallback = params.kyc === 'completed' && Boolean(params.verificationSessionId)
 	const kycCompleted = (await getCanonicalKycStatusForUser(session.user.id)) === 'approved'
 
-	const supabase = await createSupabaseServerClient()
-	const { data: profileData, error } = await supabase
-		.from('profiles')
-		.select(
-			'role, display_name, bio, image_url, slug, created_at, onboarding_provider, pollar_wallet_address, external_wallet_address, product_tour_completed_at',
-		)
-		.eq('id', session.user.id)
-		.single()
-
-	if (error || !profileData) {
-		logger.error('⚠️ ProfilePage profile fetch error:', error)
-		redirect('/sign-in')
+	const loadedProfile = await loadAccountProfile(session.user.id)
+	if (!loadedProfile) {
+		logger.error('ProfilePage could not load profile for authenticated user', session.user.id)
 	}
+	const profileData = loadedProfile ?? profileFromSession(session.user)
 
 	const userPayload = {
 		id: session.user.id,

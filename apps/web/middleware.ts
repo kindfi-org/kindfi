@@ -1,6 +1,5 @@
 import { updateSession } from '@packages/lib/supabase-server'
 import { NextResponse } from 'next/server'
-import { getToken } from 'next-auth/jwt'
 import { type NextRequestWithAuth, withAuth } from 'next-auth/middleware'
 import { logger } from '@/lib/logger'
 import { ensureCsrfTokenCookie } from '~/app/actions/csrf'
@@ -30,7 +29,18 @@ function isProtectedPath(pathname: string) {
 }
 
 const AUTH_PAGES = ['/sign-in', '/sign-up', '/reset-password', '/reset-account']
-// const AUTH_PAGES: string[] = []
+
+/** NextAuth stores the user id on `sub`. Older cookies also copied it to `id`. */
+const sessionSubject = (token: { sub?: string } | null | undefined): string | undefined => {
+	const id = (token as { id?: unknown } | null | undefined)?.id
+	if (typeof token?.sub === 'string' && token.sub.length > 0) {
+		return token.sub
+	}
+	if (typeof id === 'string' && id.length > 0) {
+		return id
+	}
+	return undefined
+}
 
 export default withAuth(
 	async function middleware(req: NextRequestWithAuth) {
@@ -39,24 +49,11 @@ export default withAuth(
 
 			await ensureCsrfTokenCookie()
 			// Getting token from encrypted cookie - NextAuth handles decryption
-			const token = await getToken({
-				req,
-				secret: process.env.NEXTAUTH_SECRET,
-				// Use the same cookie name as NextAuth configuration
-				cookieName:
-					process.env.NODE_ENV === 'production'
-						? '__Secure-next-auth.session-token'
-						: 'next-auth.session-token',
-			})
-
-			// 	hasToken: !!token,
-			// 	tokenSub: token?.sub,
-			// 	pathname,
-			// 	isProtected: isProtectedPath(pathname),
-			// })
+			const token = req.nextauth?.token ?? null
+			const subject = sessionSubject(token)
 
 			// Redirect unauthenticated access to protected paths only
-			if (isProtectedPath(pathname) && !token?.sub) {
+			if (isProtectedPath(pathname) && !subject) {
 				logger.warn('⚠️ Unauthorized access attempt to:', pathname)
 				const url = req.nextUrl.clone()
 				url.pathname = '/sign-in'
@@ -85,7 +82,7 @@ export default withAuth(
 				// Always allow auth utility pages & public paths
 				if (AUTH_PAGES.includes(pathname)) return true
 				// Enforce auth only for protected paths
-				if (isProtectedPath(pathname)) return !!token?.sub
+				if (isProtectedPath(pathname)) return Boolean(sessionSubject(token))
 				return true
 			},
 		},

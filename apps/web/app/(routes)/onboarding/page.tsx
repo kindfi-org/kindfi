@@ -1,9 +1,9 @@
-import { supabase as supabaseServiceRole } from '@packages/lib/supabase'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth'
 import { OnboardingFlow } from '~/components/sections/onboarding/onboarding-flow'
 import { nextAuthOption } from '~/lib/auth/auth-options'
+import { loadAccountProfile } from '~/lib/onboarding/load-account-profile'
 import { computeOnboardingState } from '~/lib/onboarding/state'
 import { resolveSafeCallbackUrl } from '~/lib/utils/safe-redirect'
 
@@ -25,14 +25,19 @@ export default async function OnboardingPage({ searchParams }: OnboardingPagePro
 		redirect(`/sign-in?callbackUrl=${encodeURIComponent(safeCallback)}`)
 	}
 
-	const { data: profile, error } = await supabaseServiceRole
-		.from('profiles')
-		.select('role, display_name, bio, onboarding_step, onboarding_completed_at')
-		.eq('id', session.user.id)
-		.single()
+	const profile = await loadAccountProfile(session.user.id)
 
-	if (error || !profile) {
-		redirect('/sign-in')
+	if (!profile) {
+		const { callbackUrl } = await searchParams
+		return (
+			<OnboardingFlow
+				initialStep="role"
+				initialRole={null}
+				initialDisplayName=""
+				initialBio=""
+				callbackUrl={callbackUrl}
+			/>
+		)
 	}
 
 	const state = computeOnboardingState({

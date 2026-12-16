@@ -116,7 +116,12 @@ export async function signOutAction(): Promise<void> {
 				? '__Secure-next-auth.session-token'
 				: 'next-auth.session-token'
 
-		cookieStore.delete(cookieName)
+		// NextAuth splits oversized session cookies into `.0`, `.1`, … chunks.
+		// Deleting only the base name leaves those chunks behind, and the next
+		// login joins them into a token /profile cannot read.
+		for (const suffix of ['', '.0', '.1', '.2', '.3']) {
+			cookieStore.delete(`${cookieName}${suffix}`)
+		}
 		cookieStore.delete('csrf-token')
 
 		try {

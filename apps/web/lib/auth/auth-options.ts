@@ -47,26 +47,18 @@ export const nextAuthOption: NextAuthOptions = {
 						userData as User & { wallet: { address: string; provider: string } }
 					).wallet
 				}
-
-				// Generate separate Supabase access token for RLS (different from NextAuth token)
-				const supabaseJwt = signSupabaseAccessToken({
-					userId: user.id,
-					email: user.email,
-					metadata: {
-						role: userData.userData?.role,
-						provider: account?.provider || 'webauthn',
-					},
-				})
-				if (supabaseJwt) {
-					token.supabaseAccessToken = supabaseJwt
-				} else if (process.env.NODE_ENV === 'development') {
-					logger.warn(
-						'[Auth] SUPABASE_JWT_SECRET is missing — browser/server Supabase RLS auth will not work until it is set.',
-					)
-				}
 			}
 
-			// Always return the token to maintain session
+			if (!token.id && token.sub) {
+				token.id = token.sub
+			}
+
+			// The Supabase RLS JWT is minted in the session callback. Keeping it
+			// inside this cookie pushes the session over the 4KB cookie limit,
+			// NextAuth splits it into chunks, and the next profile request can
+			// no longer read the session — so /profile redirects to /sign-in.
+			delete token.supabaseAccessToken
+
 			return token
 		},
 		async session({ session, token }) {
@@ -75,9 +67,11 @@ export const nextAuthOption: NextAuthOptions = {
 				return session
 			}
 
+			const userId = (token.id ?? token.sub) as string
+
 			// Build session from token
 			session.user = {
-				id: token.id as string,
+				id: userId,
 				name: token.name as string,
 				email: token.email as string,
 				image: token.image as string,
@@ -105,9 +99,21 @@ export const nextAuthOption: NextAuthOptions = {
 				session.user.onboardingProvider = token.onboardingProvider as string
 			}
 
-			// Add Supabase-specific JWT for RLS (separate from NextAuth token)
-			if (token.supabaseAccessToken) {
-				session.supabaseAccessToken = token.supabaseAccessToken as string
+			// Mint a short-lived Supabase JWT for RLS. It stays off the session cookie.
+			const supabaseJwt = signSupabaseAccessToken({
+				userId,
+				email: typeof token.email === 'string' ? token.email : null,
+				metadata: {
+					role: token.role,
+					provider: token.provider || 'webauthn',
+				},
+			})
+			if (supabaseJwt) {
+				session.supabaseAccessToken = supabaseJwt
+			} else if (process.env.NODE_ENV === 'development') {
+				logger.warn(
+					'[Auth] SUPABASE_JWT_SECRET is missing — browser/server Supabase RLS auth will not work until it is set.',
+				)
 			}
 
 			return session

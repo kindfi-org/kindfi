@@ -1,8 +1,8 @@
-import { supabase as supabaseServiceRole } from '@packages/lib/supabase'
 import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth'
 import { nextAuthOption } from '~/lib/auth/auth-options'
 import { Logger } from '~/lib/logger'
+import { loadAccountProfile } from './load-account-profile'
 import { computeOnboardingState } from './state'
 import type { OnboardingProfileFields, OnboardingState } from './types'
 
@@ -11,18 +11,8 @@ const logger = new Logger()
 export const ONBOARDING_PATH = '/onboarding'
 
 async function fetchOnboardingProfile(userId: string): Promise<OnboardingProfileFields | null> {
-	const { data, error } = await supabaseServiceRole
-		.from('profiles')
-		.select('role, display_name, bio, onboarding_step, onboarding_completed_at')
-		.eq('id', userId)
-		.single()
-
-	if (error || !data) {
-		logger.error({
-			eventType: 'ONBOARDING_PROFILE_FETCH_FAILED',
-			userId,
-			error: error?.message,
-		})
+	const data = await loadAccountProfile(userId)
+	if (!data) {
 		return null
 	}
 
@@ -57,7 +47,21 @@ export async function requireCompletedOnboarding(currentPathname?: string): Prom
 
 	const state = await getOnboardingStateForUser(session.user.id)
 	if (!state) {
-		redirect('/sign-in')
+		logger.error({
+			eventType: 'ONBOARDING_STATE_UNAVAILABLE',
+			userId: session.user.id,
+		})
+		// The session is valid. Sending the user to /sign-in here makes the
+		// Pollar sign-in page reload /profile, which redirects back again.
+		return {
+			userId: session.user.id,
+			state: {
+				isComplete: true,
+				step: 'completed',
+				hasRole: false,
+				hasPersonalInfo: false,
+			},
+		}
 	}
 
 	if (!state.isComplete && currentPathname !== ONBOARDING_PATH) {
