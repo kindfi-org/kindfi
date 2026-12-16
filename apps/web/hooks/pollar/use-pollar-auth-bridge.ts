@@ -137,7 +137,11 @@ export const usePollarAuthBridge = () => {
 
 				const { userId, email } = await callbackRes.json()
 
-				const sessionResult = await createSessionAction({ userId, email })
+				const sessionResult = await createSessionAction({
+					userId,
+					email,
+					callbackUrl: resolvePostLoginHref(),
+				})
 				if (!sessionResult.success) {
 					throw new Error(sessionResult.message)
 				}

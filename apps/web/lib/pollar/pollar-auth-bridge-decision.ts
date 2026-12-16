@@ -45,11 +45,11 @@ export const decidePollarBridge = (input: PollarBridgeDecisionInput): PollarBrid
 		return { type: 'bridge', linkToExistingUserId: input.explicitLinkUserId }
 	}
 
-	if (input.sessionOnboardingProvider === 'pollar' && input.sessionUserId && !input.loginIntent) {
-		if (alreadyBridged) {
-			return { type: 'skip' }
-		}
-		return { type: 'redirect', href: input.redirectHref }
+	// An existing KindFi session must not navigate by itself. Profile used to
+	// bounce back to /sign-in, and this redirect sent the browser right back,
+	// reloading the login page every time someone opened their profile.
+	if (input.sessionUserId && !input.loginIntent) {
+		return { type: 'skip' }
 	}
 
 	if (!input.loginIntent) {

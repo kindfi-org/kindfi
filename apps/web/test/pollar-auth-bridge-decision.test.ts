@@ -65,18 +65,19 @@ describe('decidePollarBridge', () => {
 		).toEqual({ type: 'fail' })
 	})
 
-	test('sends an existing Pollar KindFi session home once, without calling the bridge', () => {
+	test('does not send an existing Pollar session from the sign-in page back to profile', () => {
 		expect(
 			decidePollarBridge({
 				...readyLogin(),
 				loginIntent: false,
 				sessionUserId: 'kindfi-user',
 				sessionOnboardingProvider: 'pollar',
+				redirectHref: '/profile',
 			}),
-		).toEqual({ type: 'redirect', href: '/profile' })
+		).toEqual({ type: 'skip' })
 	})
 
-	test('does not redirect an existing session back into the login flow during cooldown', () => {
+	test('does not redirect an existing session during the navigation cooldown', () => {
 		expect(
 			decidePollarBridge({
 				...readyLogin(),
