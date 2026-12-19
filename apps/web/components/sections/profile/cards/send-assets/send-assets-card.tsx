@@ -90,7 +90,8 @@ export const SendAssetsCard = ({ walletAddress, isWalletReady }: SendAssetsCardP
 							})
 							if (!allowed) return
 							await confirmSend()
-							await refresh()
+							// Bound to the wallet that sent, so a switch during signing leaves the new wallet alone.
+							await refresh({ fresh: true, address: walletAddress })
 						}}
 						isSubmitting={isSubmitting}
 					/>
