@@ -1,7 +1,7 @@
 import { createSupabaseServerClient } from '@packages/lib/supabase-server'
 import { FoundationCampaignsWrapper } from '~/components/sections/foundations/manage/foundation-campaigns-wrapper'
 import { ManagePageShell } from '~/components/sections/foundations/manage/shared/manage-page-shell'
-import { getFoundationBySlug } from '~/lib/queries/foundations/get-foundation-by-slug'
+import { getFoundationManageMeta } from '~/lib/queries/foundations/get-foundation-manage-meta'
 
 export default async function FoundationCampaignsPage({
 	params,
@@ -10,7 +10,7 @@ export default async function FoundationCampaignsPage({
 }) {
 	const { slug } = await params
 	const supabase = await createSupabaseServerClient()
-	const foundation = await getFoundationBySlug(supabase, slug, { localize: false })
+	const foundation = await getFoundationManageMeta(supabase, slug)
 
 	if (!foundation) {
 		return (
