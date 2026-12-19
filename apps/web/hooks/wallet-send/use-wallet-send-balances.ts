@@ -1,56 +1,201 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { getWalletTransferConfig } from '~/lib/config/wallet-transfer.config'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+	getWalletTransferConfig,
+	type WalletTransferConfig,
+	type WalletTransferConfigResult,
+} from '~/lib/config/wallet-transfer.config'
 import { loadHorizonAccount, WalletSendHorizonError } from '~/lib/wallet-send/horizon/accounts'
 import { getWalletBalances } from '~/lib/wallet-send/horizon/balances'
 import { createHorizonServer } from '~/lib/wallet-send/horizon/client'
-import type { WalletSendAssetCode } from '~/lib/wallet-send/types'
+import type { HorizonAccountResponse, WalletSendAssetCode } from '~/lib/wallet-send/types'
+
+export type WalletSendBalancesState = {
+	balances: Record<WalletSendAssetCode, { available: string; total: string }> | null
+	isLoading: boolean
+	error: string | null
+}
+
+type LoadDisplayAccount = (
+	config: WalletTransferConfig,
+	address: string,
+) => Promise<HorizonAccountResponse>
+
+type WalletSendBalancesControllerOptions = {
+	configResult: WalletTransferConfigResult
+	onChange: (state: WalletSendBalancesState, address: string | null) => void
+	loadAccount?: LoadDisplayAccount
+}
+
+export type WalletSendBalancesController = {
+	setWallet: (address: string | null) => Promise<void>
+	refresh: () => Promise<void>
+	dispose: () => void
+}
+
+const INITIAL_STATE: WalletSendBalancesState = { balances: null, isLoading: false, error: null }
+
+const loadDisplayAccountFromHorizon: LoadDisplayAccount = (config, address) =>
+	loadHorizonAccount(createHorizonServer(config), address)
+
+// Display reads only. Preflight calls loadHorizonAccount directly so it always sees fresh state.
+const inFlightDisplayReads = new Map<string, Promise<HorizonAccountResponse>>()
+
+const readDisplayAccount = (
+	config: WalletTransferConfig,
+	address: string,
+	loadAccount: LoadDisplayAccount,
+): Promise<HorizonAccountResponse> => {
+	const key = `${config.networkId}:${address}`
+	const existing = inFlightDisplayReads.get(key)
+	if (existing) return existing
+
+	const request = (async () => loadAccount(config, address))()
+	inFlightDisplayReads.set(key, request)
+	// Released on settle so a refresh after completion always makes a fresh call.
+	const release = () => {
+		if (inFlightDisplayReads.get(key) === request) inFlightDisplayReads.delete(key)
+	}
+	request.then(release, release)
+	return request
+}
+
+export const createWalletSendBalancesController = ({
+	configResult,
+	onChange,
+	loadAccount = loadDisplayAccountFromHorizon,
+}: WalletSendBalancesControllerOptions): WalletSendBalancesController => {
+	let state = INITIAL_STATE
+	let address: string | null = null
+	let requestToken = 0
+	let pending: { token: number; promise: Promise<void> } | null = null
+	let disposed = false
+
+	const publish = (next: WalletSendBalancesState) => {
+		if (disposed) return
+		state = next
+		onChange(state, address)
+	}
+
+	const invalidate = () => {
+		requestToken += 1
+		pending = null
+	}
+
+	const load = (): Promise<void> => {
+		if (disposed) return Promise.resolve()
+
+		if (!address || !configResult.ok) {
+			invalidate()
+			publish({
+				balances: null,
+				isLoading: false,
+				error: configResult.ok ? null : configResult.error,
+			})
+			return Promise.resolve()
+		}
+
+		if (pending) return pending.promise
+
+		const config = configResult.config
+		const requestAddress = address
+		const token = ++requestToken
+		const isCurrent = () => !disposed && token === requestToken
+
+		publish({ balances: state.balances, isLoading: true, error: null })
+
+		const run = async () => {
+			try {
+				const account = await readDisplayAccount(config, requestAddress, loadAccount)
+				if (!isCurrent()) return
+				publish({ balances: getWalletBalances(account, config), isLoading: false, error: null })
+			} catch (loadError) {
+				if (!isCurrent()) return
+				const message =
+					loadError instanceof WalletSendHorizonError
+						? loadError.message
+						: 'Unable to load wallet balances.'
+				publish({ balances: null, isLoading: false, error: message })
+			} finally {
+				if (pending?.token === token) pending = null
+			}
+		}
+
+		const promise = run()
+		pending = { token, promise }
+		return promise
+	}
+
+	return {
+		setWallet: (nextAddress) => {
+			if (nextAddress !== address) {
+				address = nextAddress
+				invalidate()
+				// Never show the previous wallet's balances or error under the new one.
+				state = INITIAL_STATE
+			}
+			return load()
+		},
+		refresh: load,
+		dispose: () => {
+			disposed = true
+			invalidate()
+		},
+	}
+}
+
+export type WalletSendBalancesSnapshot = {
+	address: string | null
+	state: WalletSendBalancesState
+}
+
+// State published for another wallet must not reach the render that follows an address change,
+// which happens before the effect that retargets the controller.
+export const selectWalletSendBalancesState = (
+	snapshot: WalletSendBalancesSnapshot,
+	walletAddress: string | null,
+	canLoad: boolean,
+): WalletSendBalancesState =>
+	snapshot.address === walletAddress
+		? snapshot.state
+		: { balances: null, isLoading: canLoad && walletAddress !== null, error: null }
 
 export const useWalletSendBalances = (walletAddress: string | null) => {
-	const [balances, setBalances] = useState<Record<
-		WalletSendAssetCode,
-		{ available: string; total: string }
-	> | null>(null)
-	const [isLoading, setIsLoading] = useState(false)
-	const [error, setError] = useState<string | null>(null)
+	const [snapshot, setSnapshot] = useState<WalletSendBalancesSnapshot>({
+		address: null,
+		state: INITIAL_STATE,
+	})
+	const controllerRef = useRef<WalletSendBalancesController | null>(null)
 
 	const configResult = useMemo(() => getWalletTransferConfig(), [])
 
-	const refresh = useCallback(async () => {
-		if (!walletAddress || !configResult.ok) {
-			setBalances(null)
-			setError(configResult.ok ? null : configResult.error)
-			return
+	useEffect(() => {
+		const controller = createWalletSendBalancesController({
+			configResult,
+			onChange: (state, address) => setSnapshot({ address, state }),
+		})
+		controllerRef.current = controller
+		return () => {
+			controller.dispose()
+			if (controllerRef.current === controller) controllerRef.current = null
 		}
-
-		setIsLoading(true)
-		setError(null)
-
-		try {
-			const server = createHorizonServer(configResult.config)
-			const account = await loadHorizonAccount(server, walletAddress)
-			setBalances(getWalletBalances(account, configResult.config))
-		} catch (loadError) {
-			const message =
-				loadError instanceof WalletSendHorizonError
-					? loadError.message
-					: 'Unable to load wallet balances.'
-			setError(message)
-			setBalances(null)
-		} finally {
-			setIsLoading(false)
-		}
-	}, [configResult, walletAddress])
+	}, [configResult])
 
 	useEffect(() => {
-		void refresh()
-	}, [refresh])
+		void controllerRef.current?.setWallet(walletAddress)
+	}, [walletAddress])
+
+	const refresh = useCallback(async () => {
+		await controllerRef.current?.refresh()
+	}, [])
+
+	const state = selectWalletSendBalancesState(snapshot, walletAddress, configResult.ok)
 
 	return {
-		balances,
-		isLoading,
-		error,
+		balances: state.balances,
+		isLoading: state.isLoading,
+		error: state.error,
 		config: configResult.ok ? configResult.config : null,
 		configError: configResult.ok ? null : configResult.error,
 		refresh,
