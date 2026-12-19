@@ -574,4 +574,105 @@ describe('fresh refresh', () => {
 			error: 'Unable to load wallet balances.',
 		})
 	})
+
+	test('a controller waiting on the superseded read follows the fresh one', async () => {
+		const horizon = createHorizonMock()
+		const first = createHarness(horizon)
+		const second = createHarness(horizon)
+
+		void first.controller.setWallet(WALLET_A)
+		const waiting = second.controller.setWallet(WALLET_A)
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(1)
+
+		const fresh = first.controller.refresh({ fresh: true })
+		const joined = second.controller.refresh()
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(2)
+
+		// The pre-send snapshot settles first and must not be shown by either controller.
+		horizon.calls[0].deferred.resolve(accountWith(WALLET_A, '11'))
+		await flush()
+		expect(first.latest()).toEqual({ balances: null, isLoading: true, error: null })
+		expect(second.latest()).toEqual({ balances: null, isLoading: true, error: null })
+
+		horizon.calls[1].deferred.resolve(accountWith(WALLET_A, '8'))
+		await Promise.all([fresh, joined, waiting])
+		expect(first.latest()?.balances?.XLM.available).toBe('7')
+		expect(second.latest()?.balances?.XLM.available).toBe('7')
+		expect(second.latest()?.isLoading).toBe(false)
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(2)
+	})
+
+	test('the superseded read settling last, or failing, does not replace the fresh result', async () => {
+		const horizon = createHorizonMock()
+		const first = createHarness(horizon)
+		const second = createHarness(horizon)
+
+		void first.controller.setWallet(WALLET_A)
+		const waiting = second.controller.setWallet(WALLET_A)
+		const fresh = first.controller.refresh({ fresh: true })
+
+		horizon.calls[1].deferred.resolve(accountWith(WALLET_A, '8'))
+		await fresh
+		await flush()
+		// The follower does not wait for the older read before showing the fresh balances.
+		expect(second.latest()?.balances?.XLM.available).toBe('7')
+		expect(second.latest()?.isLoading).toBe(false)
+
+		horizon.calls[0].deferred.reject(new WalletSendHorizonError('Horizon down.', 'network_error'))
+		await waiting
+		expect(first.latest()?.balances?.XLM.available).toBe('7')
+		expect(second.latest()?.balances?.XLM.available).toBe('7')
+		expect(second.latest()?.error).toBeNull()
+	})
+
+	test('a failed fresh read is reported to every controller that followed it', async () => {
+		const horizon = createHorizonMock()
+		const first = createHarness(horizon)
+		const second = createHarness(horizon)
+
+		void first.controller.setWallet(WALLET_A)
+		const waiting = second.controller.setWallet(WALLET_A)
+		const fresh = first.controller.refresh({ fresh: true })
+
+		horizon.calls[0].deferred.resolve(accountWith(WALLET_A, '11'))
+		horizon.calls[1].deferred.reject(new Error('offline'))
+		await Promise.all([fresh, waiting])
+		const failed = { balances: null, isLoading: false, error: 'Unable to load wallet balances.' }
+		expect(first.latest()).toEqual(failed)
+		expect(second.latest()).toEqual(failed)
+	})
+
+	test('a refresh bound to another wallet leaves the current wallet read alone', async () => {
+		const horizon = createHorizonMock()
+		const { controller, latest } = createHarness(horizon)
+
+		const loadA = controller.setWallet(WALLET_A)
+		horizon.calls[0].deferred.resolve(accountWith(WALLET_A, '11'))
+		await loadA
+
+		// The wallet switches to B while a send from A is still being confirmed.
+		const loadB = controller.setWallet(WALLET_B)
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(2)
+
+		await controller.refresh({ fresh: true, address: WALLET_A })
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(2)
+		expect(latest()).toEqual({ balances: null, isLoading: true, error: null })
+
+		horizon.calls[1].deferred.resolve(accountWith(WALLET_B, '4'))
+		await loadB
+		expect(latest()?.balances?.XLM.available).toBe('3')
+	})
+
+	test('a refresh bound to the current wallet still starts a fresh read', async () => {
+		const horizon = createHorizonMock()
+		const { controller, latest } = createHarness(horizon)
+
+		void controller.setWallet(WALLET_A)
+		const fresh = controller.refresh({ fresh: true, address: WALLET_A })
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(2)
+
+		horizon.calls[1].deferred.resolve(accountWith(WALLET_A, '8'))
+		await fresh
+		expect(latest()?.balances?.XLM.available).toBe('7')
+	})
 })

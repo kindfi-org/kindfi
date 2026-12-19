@@ -11,7 +11,7 @@ import { getWalletBalances } from '~/lib/wallet-send/horizon/balances'
 import { createHorizonServer } from '~/lib/wallet-send/horizon/client'
 import type { HorizonAccountResponse, WalletSendAssetCode } from '~/lib/wallet-send/types'
 
-export type WalletSendBalancesState = {
+export interface WalletSendBalancesState {
 	balances: Record<WalletSendAssetCode, { available: string; total: string }> | null
 	isLoading: boolean
 	error: string | null
@@ -22,18 +22,20 @@ type LoadDisplayAccount = (
 	address: string,
 ) => Promise<HorizonAccountResponse>
 
-type WalletSendBalancesControllerOptions = {
+interface WalletSendBalancesControllerOptions {
 	configResult: WalletTransferConfigResult
 	onChange: (state: WalletSendBalancesState, address: string | null) => void
 	loadAccount?: LoadDisplayAccount
 }
 
-export type WalletSendBalancesRefreshOptions = {
+export interface WalletSendBalancesRefreshOptions {
 	/** Start a new Horizon read instead of joining one that is already in flight. */
 	fresh?: boolean
+	/** Wallet the caller acted for. The refresh is skipped once the controller targets another one. */
+	address?: string | null
 }
 
-export type WalletSendBalancesController = {
+export interface WalletSendBalancesController {
 	setWallet: (address: string | null) => Promise<void>
 	refresh: (options?: WalletSendBalancesRefreshOptions) => Promise<void>
 	dispose: () => void
@@ -44,8 +46,14 @@ const INITIAL_STATE: WalletSendBalancesState = { balances: null, isLoading: fals
 const loadDisplayAccountFromHorizon: LoadDisplayAccount = (config, address) =>
 	loadHorizonAccount(createHorizonServer(config), address)
 
+interface DisplayRead {
+	promise: Promise<HorizonAccountResponse>
+	/** Hands the waiters of this read over to the fresh read that replaced it. */
+	supersede: (replacement: Promise<HorizonAccountResponse>) => void
+}
+
 // Display reads only. Preflight calls loadHorizonAccount directly so it always sees fresh state.
-const inFlightDisplayReads = new Map<string, Promise<HorizonAccountResponse>>()
+const inFlightDisplayReads = new Map<string, DisplayRead>()
 
 const readDisplayAccount = (
 	config: WalletTransferConfig,
@@ -54,18 +62,37 @@ const readDisplayAccount = (
 	fresh: boolean,
 ): Promise<HorizonAccountResponse> => {
 	const key = `${config.networkId}:${address}`
-	// A fresh read replaces the shared entry, so later default reads join it rather than the older one.
-	const existing = fresh ? undefined : inFlightDisplayReads.get(key)
-	if (existing) return existing
+	const existing = inFlightDisplayReads.get(key)
+	if (existing && !fresh) return existing.promise
 
-	const request = (async () => loadAccount(config, address))()
-	inFlightDisplayReads.set(key, request)
+	let resolve!: (value: HorizonAccountResponse | Promise<HorizonAccountResponse>) => void
+	let reject!: (reason: unknown) => void
+	const promise = new Promise<HorizonAccountResponse>((onResolve, onReject) => {
+		resolve = onResolve
+		reject = onReject
+	})
+	const read: DisplayRead = { promise, supersede: resolve }
+	// A fresh read replaces the shared entry, so later default reads join it rather than the older
+	// one, and every controller still waiting on the older one gets the fresh result instead.
+	inFlightDisplayReads.set(key, read)
+	existing?.supersede(promise)
+
 	// Released on settle so a refresh after completion always makes a fresh call.
 	const release = () => {
-		if (inFlightDisplayReads.get(key) === request) inFlightDisplayReads.delete(key)
+		if (inFlightDisplayReads.get(key) === read) inFlightDisplayReads.delete(key)
 	}
-	request.then(release, release)
-	return request
+	// Settling is a no-op once the read was superseded, whatever the older call returns.
+	;(async () => loadAccount(config, address))().then(
+		(account) => {
+			release()
+			resolve(account)
+		},
+		(error: unknown) => {
+			release()
+			reject(error)
+		},
+	)
+	return promise
 }
 
 export const createWalletSendBalancesController = ({
@@ -90,7 +117,7 @@ export const createWalletSendBalancesController = ({
 		pending = null
 	}
 
-	const load = (fresh = false): Promise<void> => {
+	const load = (fresh: boolean = false): Promise<void> => {
 		if (disposed) return Promise.resolve()
 
 		if (!address || !configResult.ok) {
@@ -145,7 +172,11 @@ export const createWalletSendBalancesController = ({
 			}
 			return load()
 		},
-		refresh: (options) => load(options?.fresh === true),
+		refresh: (options) => {
+			// A caller that acted for another wallet must not interrupt the current wallet's read.
+			if (options?.address !== undefined && options.address !== address) return Promise.resolve()
+			return load(options?.fresh === true)
+		},
 		dispose: () => {
 			disposed = true
 			invalidate()
@@ -153,7 +184,7 @@ export const createWalletSendBalancesController = ({
 	}
 }
 
-export type WalletSendBalancesSnapshot = {
+export interface WalletSendBalancesSnapshot {
 	address: string | null
 	state: WalletSendBalancesState
 }
@@ -194,7 +225,7 @@ export const useWalletSendBalances = (walletAddress: string | null) => {
 		void controllerRef.current?.setWallet(walletAddress)
 	}, [walletAddress])
 
-	const refresh = useCallback(async (options?: WalletSendBalancesRefreshOptions) => {
+	const refresh = useCallback(async (options?: WalletSendBalancesRefreshOptions): Promise<void> => {
 		await controllerRef.current?.refresh(options)
 	}, [])
 
