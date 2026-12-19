@@ -90,7 +90,7 @@ export const SendAssetsCard = ({ walletAddress, isWalletReady }: SendAssetsCardP
 							})
 							if (!allowed) return
 							await confirmSend()
-							await refresh()
+							await refresh({ fresh: true })
 						}}
 						isSubmitting={isSubmitting}
 					/>

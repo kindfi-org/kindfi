@@ -500,3 +500,78 @@ describe('selectWalletSendBalancesState', () => {
 		).toEqual({ balances: null, isLoading: false, error: null })
 	})
 })
+
+describe('fresh refresh', () => {
+	test('starts a new Horizon call and ignores the read that was already pending', async () => {
+		const horizon = createHorizonMock()
+		const { controller, latest } = createHarness(horizon)
+
+		const preSend = controller.setWallet(WALLET_A)
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(1)
+
+		const postSend = controller.refresh({ fresh: true })
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(2)
+		expect(latest()).toEqual({ balances: null, isLoading: true, error: null })
+
+		horizon.calls[1].deferred.resolve(accountWith(WALLET_A, '8'))
+		await postSend
+		expect(latest()?.isLoading).toBe(false)
+		expect(latest()?.balances?.XLM.available).toBe('7')
+
+		// The pre-send snapshot resolves last and must not replace the post-send balances.
+		horizon.calls[0].deferred.resolve(accountWith(WALLET_A, '11'))
+		await preSend
+		await flush()
+		expect(latest()?.balances?.XLM.available).toBe('7')
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(2)
+	})
+
+	test('later default refreshes join the fresh read, also after the older read settles', async () => {
+		const horizon = createHorizonMock()
+		const first = createHarness(horizon)
+		const second = createHarness(horizon)
+
+		void first.controller.setWallet(WALLET_A)
+		const fresh = first.controller.refresh({ fresh: true })
+		const joined = first.controller.refresh()
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(2)
+
+		// The older read settling must not release the fresh read's shared entry.
+		horizon.calls[0].deferred.resolve(accountWith(WALLET_A, '11'))
+		await flush()
+		const other = second.controller.setWallet(WALLET_A)
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(2)
+
+		horizon.calls[1].deferred.resolve(accountWith(WALLET_A, '8'))
+		await Promise.all([fresh, joined, other])
+		expect(first.latest()?.balances?.XLM.available).toBe('7')
+		expect(second.latest()?.balances?.XLM.available).toBe('7')
+
+		void first.controller.refresh()
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(3)
+	})
+
+	test('behaves like a normal refresh when nothing is pending or the wallet is disconnected', async () => {
+		const horizon = createHorizonMock()
+		const { controller, latest } = createHarness(horizon)
+
+		await controller.refresh({ fresh: true })
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(0)
+		expect(latest()).toEqual({ balances: null, isLoading: false, error: null })
+
+		const initial = controller.setWallet(WALLET_A)
+		horizon.calls[0].deferred.resolve(accountWith(WALLET_A, '11'))
+		await initial
+
+		const fresh = controller.refresh({ fresh: true })
+		expect(horizon.loadAccount).toHaveBeenCalledTimes(2)
+		expect(latest()?.balances?.XLM.available).toBe('10')
+		horizon.calls[1].deferred.reject(new Error('offline'))
+		await fresh
+		expect(latest()).toEqual({
+			balances: null,
+			isLoading: false,
+			error: 'Unable to load wallet balances.',
+		})
+	})
+})

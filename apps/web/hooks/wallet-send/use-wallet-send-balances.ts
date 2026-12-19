@@ -28,9 +28,14 @@ type WalletSendBalancesControllerOptions = {
 	loadAccount?: LoadDisplayAccount
 }
 
+export type WalletSendBalancesRefreshOptions = {
+	/** Start a new Horizon read instead of joining one that is already in flight. */
+	fresh?: boolean
+}
+
 export type WalletSendBalancesController = {
 	setWallet: (address: string | null) => Promise<void>
-	refresh: () => Promise<void>
+	refresh: (options?: WalletSendBalancesRefreshOptions) => Promise<void>
 	dispose: () => void
 }
 
@@ -46,9 +51,11 @@ const readDisplayAccount = (
 	config: WalletTransferConfig,
 	address: string,
 	loadAccount: LoadDisplayAccount,
+	fresh: boolean,
 ): Promise<HorizonAccountResponse> => {
 	const key = `${config.networkId}:${address}`
-	const existing = inFlightDisplayReads.get(key)
+	// A fresh read replaces the shared entry, so later default reads join it rather than the older one.
+	const existing = fresh ? undefined : inFlightDisplayReads.get(key)
 	if (existing) return existing
 
 	const request = (async () => loadAccount(config, address))()
@@ -83,7 +90,7 @@ export const createWalletSendBalancesController = ({
 		pending = null
 	}
 
-	const load = (): Promise<void> => {
+	const load = (fresh = false): Promise<void> => {
 		if (disposed) return Promise.resolve()
 
 		if (!address || !configResult.ok) {
@@ -96,7 +103,8 @@ export const createWalletSendBalancesController = ({
 			return Promise.resolve()
 		}
 
-		if (pending) return pending.promise
+		// A read that started before a send may hold pre-send balances; a fresh load supersedes it.
+		if (pending && !fresh) return pending.promise
 
 		const config = configResult.config
 		const requestAddress = address
@@ -107,7 +115,7 @@ export const createWalletSendBalancesController = ({
 
 		const run = async () => {
 			try {
-				const account = await readDisplayAccount(config, requestAddress, loadAccount)
+				const account = await readDisplayAccount(config, requestAddress, loadAccount, fresh)
 				if (!isCurrent()) return
 				publish({ balances: getWalletBalances(account, config), isLoading: false, error: null })
 			} catch (loadError) {
@@ -137,7 +145,7 @@ export const createWalletSendBalancesController = ({
 			}
 			return load()
 		},
-		refresh: load,
+		refresh: (options) => load(options?.fresh === true),
 		dispose: () => {
 			disposed = true
 			invalidate()
@@ -186,8 +194,8 @@ export const useWalletSendBalances = (walletAddress: string | null) => {
 		void controllerRef.current?.setWallet(walletAddress)
 	}, [walletAddress])
 
-	const refresh = useCallback(async () => {
-		await controllerRef.current?.refresh()
+	const refresh = useCallback(async (options?: WalletSendBalancesRefreshOptions) => {
+		await controllerRef.current?.refresh(options)
 	}, [])
 
 	const state = selectWalletSendBalancesState(snapshot, walletAddress, configResult.ok)
