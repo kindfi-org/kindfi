@@ -88,22 +88,15 @@ export async function getAllFoundations(
 	}
 
 	const foundationIds = data.map((f) => f.id)
-	const translations =
-		options?.localize !== false
-			? await fetchContentTranslations(
-					client,
-					'foundation',
-					foundationIds,
-					options?.viewerLocale ?? 'en',
-				)
-			: new Map()
-
 	// Fetch profiles separately since founder_id references users.id, not profiles.id
 	const founderIds = [...new Set(data.map((f) => f.founder_id))]
-	const { data: profilesData } = await client
-		.from('profiles')
-		.select('id, display_name, image_url, slug')
-		.in('id', founderIds)
+
+	const [translations, { data: profilesData }] = await Promise.all([
+		options?.localize !== false
+			? fetchContentTranslations(client, 'foundation', foundationIds, options?.viewerLocale ?? 'en')
+			: new Map(),
+		client.from('profiles').select('id, display_name, image_url, slug').in('id', founderIds),
+	])
 
 	const profilesMap = new Map((profilesData || []).map((p) => [p.id, p]))
 
