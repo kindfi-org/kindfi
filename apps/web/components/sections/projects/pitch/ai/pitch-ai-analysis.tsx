@@ -2,15 +2,15 @@
 
 import { motion, useReducedMotion } from 'framer-motion'
 import { AlertCircle, Bot, CheckCircle2, Copy, Loader2, X } from 'lucide-react'
-import { useCallback } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { lazy, Suspense, useCallback } from 'react'
 import { toast } from 'sonner'
 import { Button } from '~/components/base/button'
 import { Card } from '~/components/base/card'
 import { ScrollArea } from '~/components/base/scroll-area'
 import { Separator } from '~/components/base/separator'
 import type { AnalysisStatus } from '~/hooks/projects/use-pitch-analysis'
+
+const PitchAnalysisMarkdown = lazy(() => import('./pitch-analysis-markdown'))
 
 interface PitchAIAnalysisProps {
 	analysis: string
@@ -143,7 +143,13 @@ export const PitchAIAnalysis = ({
 								prose-p:text-muted-foreground prose-p:leading-relaxed"
 							aria-live="polite"
 						>
-							<ReactMarkdown remarkPlugins={[remarkGfm]}>{analysis}</ReactMarkdown>
+							<Suspense
+								fallback={
+									<output className="block text-sm text-muted-foreground">Loading analysis…</output>
+								}
+							>
+								<PitchAnalysisMarkdown analysis={analysis} />
+							</Suspense>
 						</div>
 					</ScrollArea>
 
