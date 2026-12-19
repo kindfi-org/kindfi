@@ -14,7 +14,6 @@ const mockFindDiditSessionBySessionId = mock(
 )
 const mockUpsertKycReviewStatus = mock(async () => 'review-1')
 const mockRecordKycStatusTransition = mock(async () => undefined)
-const mockActivatePollarIfApproved = mock(async () => undefined)
 
 mock.module('@/lib/logger', () => ({
 	logger: {
@@ -32,7 +31,6 @@ mock.module('../lib/kyc/session-service', () => ({
 	findDiditSessionBySessionId: mockFindDiditSessionBySessionId,
 	recordKycStatusTransition: mockRecordKycStatusTransition,
 	upsertKycReviewStatus: mockUpsertKycReviewStatus,
-	activatePollarIfApproved: mockActivatePollarIfApproved,
 }))
 
 const { applyDiditStatusUpdate } = await import('../lib/kyc/webhook-service')

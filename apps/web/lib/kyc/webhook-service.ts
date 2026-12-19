@@ -1,7 +1,6 @@
 import { logger } from '@/lib/logger'
 import { isStaleProviderEvent } from './provider-event'
 import {
-	activatePollarIfApproved,
 	findDiditSessionBySessionId,
 	recordKycStatusTransition,
 	upsertKycReviewStatus,
@@ -322,8 +321,6 @@ export const applyDiditStatusUpdate = async (
 			providerEventId: eventId,
 			providerEventAt,
 		})
-
-		await activatePollarIfApproved(userId, canonicalStatus)
 
 		return { applied: true, canonicalStatus, userId }
 	} catch (applicationError) {

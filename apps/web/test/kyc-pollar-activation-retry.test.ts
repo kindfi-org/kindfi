@@ -1,254 +1,470 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
 
 /**
- * Issue #1036: a failed Pollar wallet activation after KYC approval must leave
- * recoverable state behind so a retry job or a later read can finish it, instead
- * of being swallowed with the user stuck without an activated wallet forever.
+ * Issue #1169: KYC approval must not trigger automatic Pollar wallet creation,
+ * activation, or funding across webhook, callback, status-refresh, or replay paths.
  *
- * The Pollar bridge and the Supabase clients are mocked. Activation is deferred
- * and best-effort: the retry helper must never throw, because a throw would
- * surface as a KYC failure even though the approved status is still valid.
+ * Status persistence, transition history, replay deduplication, staleness checks,
+ * and pending/denied outcomes remain intact, and a Pollar outage cannot block KYC.
  */
 
-type QueryResult = { data: unknown; error: unknown }
-
-let profileState: QueryResult = { data: null, error: null }
-let pendingState: QueryResult = { data: [], error: null }
-
-interface ProfilesChain extends Promise<QueryResult> {
-	select: (columns?: string) => ProfilesChain
-	eq: (column: string, value: unknown) => ProfilesChain
-	not: (column: string, operator: string, value: unknown) => ProfilesChain
-	is: (column: string, value: unknown) => ProfilesChain
-	order: (column: string, options?: unknown) => ProfilesChain
-	limit: (count: number) => ProfilesChain
-	maybeSingle: () => Promise<QueryResult>
+interface DiditSessionRow {
+	id: string
+	user_id: string
+	kyc_review_id: string | null
+	session_id: string
+	verification_url: string | null
+	didit_status: string | null
+	canonical_status: string
+	last_provider_event_id: string | null
+	last_provider_event_at: string | null
 }
 
-/** Chainable, awaitable stand-in for a Supabase Postgrest filter builder. */
-const profilesChain = (): ProfilesChain => {
-	const chain = Promise.resolve(pendingState) as ProfilesChain
-	chain.select = () => profilesChain()
-	chain.eq = () => profilesChain()
-	chain.not = () => profilesChain()
-	chain.is = () => profilesChain()
-	chain.order = () => profilesChain()
-	chain.limit = () => profilesChain()
-	chain.maybeSingle = async () => profileState
-	return chain
+interface KycReviewRow {
+	id: string
+	user_id: string
+	status: string
+	updated_at?: string
 }
 
-const pollar = {
-	behavior: async (): Promise<void> => {},
-	activated: [] as string[],
+interface WebhookEventRow {
+	event_id: string
+	session_id: string
+	user_id: string | null
+	didit_status: string
+	processing_result: string
+	provider_event_at: string | null
 }
+
+interface StatusHistoryRow {
+	user_id: string
+	session_id: string | null
+	from_canonical_status: string | null
+	to_canonical_status: string
+	source: string
+}
+
+const pollarSpy = {
+	createCalls: 0,
+	activateCalls: 0,
+	fundCalls: 0,
+	outage: false,
+}
+
+const db = {
+	sessions: new Map<string, DiditSessionRow>(),
+	reviews: new Map<string, KycReviewRow>(),
+	webhookEvents: new Map<string, WebhookEventRow>(),
+	statusHistory: [] as StatusHistoryRow[],
+	profileQueries: 0,
+	nextReviewSeq: 1,
+}
+
+const resetFixtures = () => {
+	pollarSpy.createCalls = 0
+	pollarSpy.activateCalls = 0
+	pollarSpy.fundCalls = 0
+	pollarSpy.outage = false
+
+	db.sessions.clear()
+	db.reviews.clear()
+	db.webhookEvents.clear()
+	db.statusHistory = []
+	db.profileQueries = 0
+	db.nextReviewSeq = 1
+}
+
+const seedSession = (
+	overrides: Partial<DiditSessionRow> & { session_id: string; user_id: string },
+) => {
+	const row: DiditSessionRow = {
+		id: `row-${overrides.session_id}`,
+		kyc_review_id: null,
+		verification_url: 'https://verify.didit.example/session',
+		didit_status: 'Not Started',
+		canonical_status: 'pending',
+		last_provider_event_id: null,
+		last_provider_event_at: null,
+		...overrides,
+	}
+	db.sessions.set(row.session_id, row)
+	return row
+}
+
+const createServiceRoleMock = () => ({
+	from: (table: string) => {
+		if (table === 'profiles') {
+			db.profileQueries += 1
+			throw new Error('KYC approval must not query profiles for Pollar activation')
+		}
+
+		if (table === 'kyc_reviews') {
+			return {
+				select: () => ({
+					eq: (_col: string, userId: string) => ({
+						order: () => ({
+							limit: () => ({
+								maybeSingle: async () => {
+									const match = [...db.reviews.values()].find((r) => r.user_id === userId) ?? null
+									return { data: match, error: null }
+								},
+							}),
+						}),
+					}),
+				}),
+				update: (patch: { status: string; updated_at: string }) => ({
+					eq: async (_col: string, reviewId: string) => {
+						const row = db.reviews.get(reviewId)
+						if (row) {
+							row.status = patch.status
+							row.updated_at = patch.updated_at
+						}
+						return { error: null }
+					},
+				}),
+				insert: (payload: { user_id: string; status: string }) => ({
+					select: () => ({
+						maybeSingle: async () => {
+							const id = `review-${db.nextReviewSeq++}`
+							const row: KycReviewRow = { id, user_id: payload.user_id, status: payload.status }
+							db.reviews.set(id, row)
+							return { data: { id }, error: null }
+						},
+					}),
+				}),
+			}
+		}
+
+		throw new Error(`Unexpected public table in KYC test: ${table}`)
+	},
+})
+
+const createKycSchemaMock = () => ({
+	from: (table: string) => {
+		if (table === 'didit_sessions') {
+			return {
+				select: () => ({
+					eq: (_col: string, value: string) => ({
+						maybeSingle: async () => ({ data: db.sessions.get(value) ?? null, error: null }),
+					}),
+				}),
+				update: (patch: Partial<DiditSessionRow>) => ({
+					eq: (_col: string, sessionId: string) => ({
+						or: () => ({
+							select: async () => {
+								const row = db.sessions.get(sessionId)
+								if (!row) return { data: [], error: null }
+								Object.assign(row, patch)
+								return { data: [{ session_id: sessionId }], error: null }
+							},
+						}),
+					}),
+				}),
+			}
+		}
+
+		if (table === 'webhook_events') {
+			return {
+				insert: async (payload: WebhookEventRow) => {
+					if (db.webhookEvents.has(payload.event_id)) {
+						return {
+							error: { code: '23505', message: 'duplicate key value violates unique constraint' },
+						}
+					}
+					db.webhookEvents.set(payload.event_id, { ...payload })
+					return { error: null }
+				},
+				select: () => ({
+					eq: (_col: string, eventId: string) => ({
+						maybeSingle: async () => ({
+							data: db.webhookEvents.get(eventId) ?? null,
+							error: null,
+						}),
+					}),
+				}),
+				update: (patch: { processing_result: string }) => {
+					const filters: Array<[string, unknown]> = []
+					const chain = {
+						eq: (col: string, val: unknown) => {
+							filters.push([col, val])
+							return chain
+						},
+						select: async () => {
+							const eventId = String(filters.find(([c]) => c === 'event_id')?.[1] ?? '')
+							const row = db.webhookEvents.get(eventId)
+							if (!row) return { data: [], error: null }
+							const matches = filters.every(([c, v]) =>
+								c === 'event_id' ? row.event_id === v : row.processing_result === v,
+							)
+							if (!matches) return { data: [], error: null }
+							row.processing_result = patch.processing_result
+							return { data: [{ event_id: row.event_id }], error: null }
+						},
+						then: (
+							onFulfilled?: (value: { error: null }) => unknown,
+							onRejected?: (reason: unknown) => unknown,
+						) => {
+							const eventId = String(filters.find(([c]) => c === 'event_id')?.[1] ?? '')
+							const row = db.webhookEvents.get(eventId)
+							if (row) row.processing_result = patch.processing_result
+							return Promise.resolve({ error: null }).then(onFulfilled, onRejected)
+						},
+					}
+					return chain
+				},
+			}
+		}
+
+		if (table === 'status_history') {
+			return {
+				insert: async (payload: StatusHistoryRow) => {
+					db.statusHistory.push(payload)
+					return { error: null }
+				},
+			}
+		}
+
+		throw new Error(`Unexpected kyc table: ${table}`)
+	},
+})
 
 mock.module('@packages/lib/supabase', () => ({
-	supabase: { from: () => profilesChain() },
+	supabase: createServiceRoleMock(),
 }))
 
-const warnLog = mock(() => undefined)
-
 mock.module('@/lib/logger', () => ({
-	logger: { error: () => undefined, warn: warnLog, info: () => undefined },
+	logger: { error: () => undefined, warn: () => undefined, info: () => undefined },
 }))
 
 mock.module('~/lib/logger', () => ({
-	logger: { error: () => undefined, warn: warnLog, info: () => undefined },
+	logger: { error: () => undefined, warn: () => undefined, info: () => undefined },
 }))
 
 mock.module('~/lib/kyc/supabase-kyc-client', () => ({
-	getKycSchemaClient: () => ({ from: () => profilesChain() }),
+	getKycSchemaClient: () => createKycSchemaMock(),
 }))
 
 mock.module('~/lib/pollar/bridge/link-pollar-user', () => ({
-	// Mirrors the real bridge: the activation timestamp is only written once
-	// Pollar confirms, so a failed attempt leaves the pending state untouched.
-	activatePollarWalletForProfile: async (userId: string) => {
-		await pollar.behavior()
-		pollar.activated.push(userId)
-		profileState = activatedProfile(userId)
+	activatePollarWalletForProfile: async () => {
+		pollarSpy.activateCalls += 1
+		if (pollarSpy.outage) throw new Error('Pollar upstream 503')
+	},
+	linkPollarUser: async () => {
+		pollarSpy.createCalls += 1
+		if (pollarSpy.outage) throw new Error('Pollar upstream 503')
 	},
 }))
 
-const {
-	activatePollarIfApproved,
-	findPendingPollarWalletActivations,
-	isPollarWalletActivationPending,
-	retryPollarWalletActivation,
-	runPollarWalletActivationRetryJob,
-} = await import('~/lib/kyc/session-service')
-
-const walletAddress = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF'
-
-const pendingProfile = (userId = 'user-1') => ({
-	data: { id: userId, pollar_wallet_address: walletAddress, pollar_wallet_activated_at: null },
-	error: null,
-})
-
-const activatedProfile = (userId = 'user-1') => ({
-	data: {
-		id: userId,
-		pollar_wallet_address: walletAddress,
-		pollar_wallet_activated_at: '2026-08-25T00:00:00.000Z',
+mock.module('~/lib/pollar/bridge/verify-pollar-token', () => ({
+	activatePollarWallet: async () => {
+		pollarSpy.activateCalls += 1
+		pollarSpy.fundCalls += 1
+		if (pollarSpy.outage) throw new Error('Pollar upstream 503')
 	},
-	error: null,
-})
+}))
+
+const { applyDiditStatusUpdate } = await import('~/lib/kyc/webhook-service')
 
 beforeEach(() => {
-	profileState = { data: null, error: null }
-	pendingState = { data: [], error: null }
-	pollar.behavior = async () => {}
-	pollar.activated = []
-	warnLog.mockClear()
+	resetFixtures()
 })
 
-describe('isPollarWalletActivationPending', () => {
-	it('is true when a Pollar address exists but activation never completed', async () => {
-		profileState = pendingProfile()
+describe('KYC approval without automatic Pollar wallet activation', () => {
+	it('decouples KYC session and webhook services from Pollar wallet activation helpers', async () => {
+		const sessionServiceSource = await Bun.file(
+			new URL('../lib/kyc/session-service.ts', import.meta.url),
+		).text()
+		const webhookServiceSource = await Bun.file(
+			new URL('../lib/kyc/webhook-service.ts', import.meta.url),
+		).text()
 
-		expect(await isPollarWalletActivationPending('user-1')).toBe(true)
+		expect(sessionServiceSource).not.toContain('activatePollarWalletForProfile')
+		expect(sessionServiceSource).not.toContain('activatePollarIfApproved')
+		expect(sessionServiceSource).not.toContain('~/lib/pollar/')
+		expect(webhookServiceSource).not.toContain('activatePollarIfApproved')
+		expect(webhookServiceSource).not.toContain('~/lib/pollar/')
 	})
 
-	it('is false once activation has been recorded', async () => {
-		profileState = activatedProfile()
+	it('approves a new account across webhook, callback, and check_status with zero Pollar calls', async () => {
+		for (const source of ['webhook', 'callback', 'check_status'] as const) {
+			resetFixtures()
+			const sessionId = `session-new-${source}`
+			seedSession({ session_id: sessionId, user_id: `user-${source}` })
 
-		expect(await isPollarWalletActivationPending('user-1')).toBe(false)
-	})
+			const result = await applyDiditStatusUpdate({
+				sessionId,
+				diditStatus: 'Approved',
+				userId: `user-${source}`,
+				source,
+				eventId: `evt-new-${source}`,
+				providerEventAt: new Date('2026-10-01T12:00:00.000Z'),
+			})
 
-	it('is false for profiles without a Pollar wallet', async () => {
-		profileState = {
-			data: { id: 'user-1', pollar_wallet_address: null, pollar_wallet_activated_at: null },
-			error: null,
+			expect(result).toEqual({
+				applied: true,
+				canonicalStatus: 'approved',
+				userId: `user-${source}`,
+			})
+			expect(db.sessions.get(sessionId)?.canonical_status).toBe('approved')
+			expect([...db.reviews.values()][0]?.status).toBe('approved')
+			expect(db.statusHistory).toHaveLength(1)
+			expect(db.statusHistory[0]?.to_canonical_status).toBe('approved')
+			expect(db.statusHistory[0]?.source).toBe(source)
+			expect(pollarSpy).toEqual({
+				createCalls: 0,
+				activateCalls: 0,
+				fundCalls: 0,
+				outage: false,
+			})
+			expect(db.profileQueries).toBe(0)
 		}
-
-		expect(await isPollarWalletActivationPending('user-1')).toBe(false)
-	})
-})
-
-describe('findPendingPollarWalletActivations', () => {
-	it('returns the profiles whose activation is still owed', async () => {
-		pendingState = {
-			data: [
-				{ id: 'user-1', pollar_wallet_address: 'GAAA' },
-				{ id: 'user-2', pollar_wallet_address: 'GBBB' },
-			],
-			error: null,
-		}
-
-		expect(await findPendingPollarWalletActivations()).toEqual([
-			{ userId: 'user-1', walletAddress: 'GAAA' },
-			{ userId: 'user-2', walletAddress: 'GBBB' },
-		])
 	})
 
-	it('omits rows without a Pollar wallet address', async () => {
-		pendingState = { data: [{ id: 'user-1', pollar_wallet_address: null }], error: null }
-
-		expect(await findPendingPollarWalletActivations()).toEqual([])
-	})
-
-	it('returns an empty list when the query fails', async () => {
-		pendingState = { data: null, error: { message: 'boom' } }
-
-		expect(await findPendingPollarWalletActivations()).toEqual([])
-	})
-})
-
-describe('retryPollarWalletActivation', () => {
-	it('reports not_pending without calling Pollar when nothing is owed', async () => {
-		profileState = activatedProfile()
-
-		expect(await retryPollarWalletActivation('user-1')).toEqual({
-			userId: 'user-1',
-			activated: true,
-			reason: 'not_pending',
+	it('approves a returning account without triggering Pollar even during a Pollar outage', async () => {
+		pollarSpy.outage = true
+		db.reviews.set('review-existing', {
+			id: 'review-existing',
+			user_id: 'returning-user',
+			status: 'pending',
 		})
-		expect(pollar.activated).toEqual([])
-	})
-
-	it('reports a failure without throwing and leaves the pending state recoverable', async () => {
-		profileState = pendingProfile()
-		pollar.behavior = async () => {
-			throw new Error('Pollar upstream 503')
-		}
-
-		expect(await retryPollarWalletActivation('user-1')).toEqual({
-			userId: 'user-1',
-			activated: false,
-			reason: 'activation_failed',
-			error: 'Pollar upstream 503',
+		seedSession({
+			session_id: 'session-returning',
+			user_id: 'returning-user',
+			kyc_review_id: 'review-existing',
+			didit_status: 'In Progress',
+			canonical_status: 'pending',
+			last_provider_event_at: '2026-10-01T10:00:00.000Z',
 		})
-		// No activation timestamp was written, so a later job or status read can
-		// still pick this profile up.
-		expect(pollar.activated).toEqual([])
-		expect(await isPollarWalletActivationPending('user-1')).toBe(true)
-	})
 
-	it('succeeds on a later retry after an earlier failure', async () => {
-		profileState = pendingProfile()
-		pollar.behavior = async () => {
-			throw new Error('Pollar upstream 503')
-		}
-		expect((await retryPollarWalletActivation('user-1')).activated).toBe(false)
-
-		// Recovery is driven by the pending row itself — no duplicate webhook and
-		// no status transition is involved.
-		pollar.behavior = async () => {}
-		expect(await retryPollarWalletActivation('user-1')).toEqual({
-			userId: 'user-1',
-			activated: true,
+		const result = await applyDiditStatusUpdate({
+			sessionId: 'session-returning',
+			diditStatus: 'Approved',
+			userId: 'returning-user',
+			source: 'webhook',
+			eventId: 'evt-returning-approve',
+			providerEventAt: new Date('2026-10-01T12:00:00.000Z'),
 		})
-		expect(await isPollarWalletActivationPending('user-1')).toBe(false)
-	})
-})
 
-describe('runPollarWalletActivationRetryJob', () => {
-	it('sweeps pending activations and counts successes and failures', async () => {
-		pendingState = {
-			data: [
-				{ id: 'user-1', pollar_wallet_address: 'GAAA' },
-				{ id: 'user-2', pollar_wallet_address: 'GBBB' },
-			],
-			error: null,
-		}
-		profileState = pendingProfile()
-
-		let attempts = 0
-		pollar.behavior = async () => {
-			attempts += 1
-			if (attempts === 1) throw new Error('Pollar upstream 503')
-		}
-
-		expect(await runPollarWalletActivationRetryJob()).toEqual({
-			attempted: 2,
-			activated: 1,
-			failed: 1,
+		expect(result).toEqual({
+			applied: true,
+			canonicalStatus: 'approved',
+			userId: 'returning-user',
 		})
-		expect(attempts).toBe(2)
-	})
-})
-
-describe('activatePollarIfApproved', () => {
-	it('does not attempt activation for a non-approved KYC status', async () => {
-		profileState = pendingProfile()
-
-		await activatePollarIfApproved('user-1', 'pending')
-
-		expect(pollar.activated).toEqual([])
+		expect(db.reviews.get('review-existing')?.status).toBe('approved')
+		expect(db.sessions.get('session-returning')?.canonical_status).toBe('approved')
+		expect(pollarSpy.createCalls).toBe(0)
+		expect(pollarSpy.activateCalls).toBe(0)
+		expect(pollarSpy.fundCalls).toBe(0)
+		expect(db.profileQueries).toBe(0)
 	})
 
-	it('keeps the approved KYC status intact when activation fails', async () => {
-		profileState = pendingProfile()
-		pollar.behavior = async () => {
-			throw new Error('Pollar upstream 503')
-		}
+	it('retains expected results for repeated approval, webhook replay, and stale events', async () => {
+		seedSession({
+			session_id: 'session-replay',
+			user_id: 'user-replay',
+			canonical_status: 'pending',
+		})
 
-		// Resolves rather than rejecting: the webhook path must not fail the KYC
-		// update because a deferred side effect could not complete.
-		await expect(activatePollarIfApproved('user-1', 'approved')).resolves.toBeUndefined()
-		expect(warnLog).toHaveBeenCalledTimes(1)
-		// The activation is still owed, so the retry job can recover it.
-		expect(await isPollarWalletActivationPending('user-1')).toBe(true)
+		const firstApproval = await applyDiditStatusUpdate({
+			sessionId: 'session-replay',
+			diditStatus: 'Approved',
+			source: 'webhook',
+			eventId: 'evt-approve-1',
+			providerEventAt: new Date('2026-10-01T12:00:00.000Z'),
+		})
+		expect(firstApproval).toEqual({
+			applied: true,
+			canonicalStatus: 'approved',
+			userId: 'user-replay',
+		})
+
+		// Exact replay of the same event ID is deduplicated
+		const replay = await applyDiditStatusUpdate({
+			sessionId: 'session-replay',
+			diditStatus: 'Approved',
+			source: 'webhook',
+			eventId: 'evt-approve-1',
+			providerEventAt: new Date('2026-10-01T12:00:00.000Z'),
+		})
+		expect(replay).toEqual({
+			applied: false,
+			reason: 'duplicate',
+			canonicalStatus: 'approved',
+			userId: 'user-replay',
+		})
+
+		// Repeated approval with a newer event ID succeeds without adding duplicate transition noise
+		const repeatedApproval = await applyDiditStatusUpdate({
+			sessionId: 'session-replay',
+			diditStatus: 'Approved',
+			source: 'callback',
+			eventId: 'evt-approve-2',
+			providerEventAt: new Date('2026-10-01T12:05:00.000Z'),
+		})
+		expect(repeatedApproval).toEqual({
+			applied: true,
+			canonicalStatus: 'approved',
+			userId: 'user-replay',
+		})
+		expect(db.statusHistory).toHaveLength(1)
+
+		// Older non-approved event is rejected as stale and cannot downgrade approval
+		const stalePending = await applyDiditStatusUpdate({
+			sessionId: 'session-replay',
+			diditStatus: 'In Progress',
+			source: 'webhook',
+			eventId: 'evt-stale-pending',
+			providerEventAt: new Date('2026-10-01T11:00:00.000Z'),
+		})
+		expect(stalePending).toEqual({
+			applied: false,
+			reason: 'stale',
+			canonicalStatus: 'pending',
+			userId: 'user-replay',
+		})
+		expect(db.sessions.get('session-replay')?.canonical_status).toBe('approved')
+		expect(pollarSpy.createCalls + pollarSpy.activateCalls + pollarSpy.fundCalls).toBe(0)
+	})
+
+	it('preserves pending and denied KYC fixture outcomes with zero Pollar calls', async () => {
+		seedSession({
+			session_id: 'session-pending',
+			user_id: 'user-pending',
+			canonical_status: 'not_started',
+		})
+		const pendingResult = await applyDiditStatusUpdate({
+			sessionId: 'session-pending',
+			diditStatus: 'In Progress',
+			source: 'webhook',
+			eventId: 'evt-pending',
+			providerEventAt: new Date('2026-10-01T10:00:00.000Z'),
+		})
+		expect(pendingResult).toEqual({
+			applied: true,
+			canonicalStatus: 'pending',
+			userId: 'user-pending',
+		})
+		expect(db.sessions.get('session-pending')?.canonical_status).toBe('pending')
+
+		seedSession({
+			session_id: 'session-denied',
+			user_id: 'user-denied',
+			canonical_status: 'pending',
+		})
+		const deniedResult = await applyDiditStatusUpdate({
+			sessionId: 'session-denied',
+			diditStatus: 'Declined',
+			source: 'webhook',
+			eventId: 'evt-denied',
+			providerEventAt: new Date('2026-10-01T10:30:00.000Z'),
+		})
+		expect(deniedResult).toEqual({
+			applied: true,
+			canonicalStatus: 'rejected',
+			userId: 'user-denied',
+		})
+		expect(db.sessions.get('session-denied')?.canonical_status).toBe('rejected')
+		expect(db.statusHistory.map((h) => h.to_canonical_status)).toEqual(['pending', 'rejected'])
+		expect(pollarSpy.createCalls + pollarSpy.activateCalls + pollarSpy.fundCalls).toBe(0)
 	})
 })

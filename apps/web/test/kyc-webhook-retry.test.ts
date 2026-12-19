@@ -22,7 +22,6 @@ interface FakeState {
 	sessionUpdates: number
 	upsertShouldThrow: boolean
 	transitions: number
-	pollarActivations: number
 }
 
 const state: FakeState = {
@@ -33,7 +32,6 @@ const state: FakeState = {
 	sessionUpdates: 0,
 	upsertShouldThrow: false,
 	transitions: 0,
-	pollarActivations: 0,
 }
 
 const resetState = () => {
@@ -44,7 +42,6 @@ const resetState = () => {
 	state.sessionUpdates = 0
 	state.upsertShouldThrow = false
 	state.transitions = 0
-	state.pollarActivations = 0
 }
 
 interface ChainRequest {
@@ -162,9 +159,6 @@ mock.module('../lib/kyc/session-service', () => ({
 	}),
 	recordKycStatusTransition: mock(async () => {
 		state.transitions += 1
-	}),
-	activatePollarIfApproved: mock(async () => {
-		state.pollarActivations += 1
 	}),
 }))
 
