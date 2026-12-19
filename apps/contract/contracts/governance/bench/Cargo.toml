@@ -1,0 +1,22 @@
+[package]
+name = "governance-stack-bench"
+description = "Runs the compiled governance WASM under the Soroban test host to compare stack reservations"
+version = "0.0.0"
+authors = ["Kindfi Org <contact@kindfi.org>"]
+license = "MIT"
+edition = "2021"
+publish = false
+
+# Standalone on purpose: an empty workspace table keeps this crate out of the
+# apps/contract workspace, so its members, Cargo.lock and release profile stay
+# untouched by the benchmark.
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+doctest = false
+
+[dev-dependencies]
+# Same SDK line as apps/contract/Cargo.toml so the test host matches the one
+# the governance contract is built and unit-tested against.
+soroban-sdk = { version = "=28.0.0", features = ["testutils"] }

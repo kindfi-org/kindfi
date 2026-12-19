@@ -1,0 +1,23 @@
+{
+	"source_revision": "300fe997aa26a3758d1ccee0c671800c604ee12c",
+	"source_dirty": false,
+	"stellar_cli": "stellar 30.1.0 (91ab0ef30cfe5c01264433970f496d54fac70b7a)",
+	"rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+	"command": "stellar contract build --package governance --locked",
+	"candidate_extra_rustflags": "-C link-arg=-zstack-size=32768",
+	"control_matches_baseline": true,
+	"artifacts": [
+		{
+			"label": "baseline",
+			"sha256": "dcb52180d1cb9b3ab0b12ea4b12456571dd663113d4d3100adc511fabd460bf6",
+			"wasm_bytes": 26558,
+			"stack_reservation": "toolchain default"
+		},
+		{
+			"label": "candidate",
+			"sha256": "ce512f742fb9ff0fd876db1b1b41107b2e7fd3c5ce5a84dad5750d0f4249d4de",
+			"wasm_bytes": 26421,
+			"stack_reservation": "32768"
+		}
+	]
+}

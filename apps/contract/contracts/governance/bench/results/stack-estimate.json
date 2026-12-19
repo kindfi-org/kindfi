@@ -1,0 +1,408 @@
+{
+	"artifacts": [
+		{
+			"label": "baseline",
+			"wasm_bytes": 26558,
+			"memory": {
+				"min_pages": 17,
+				"max_pages": null,
+				"initial_bytes": 1114112,
+				"stack_pointer_init": 1048576,
+				"stack_first": true,
+				"stack_reserved_bytes": 1048576,
+				"data_start": 1048576,
+				"data_end": 1049965,
+				"memory_grow_functions": 0
+			},
+			"stack_estimate": {
+				"max_bytes": 448,
+				"deepest_entry": "cast_vote",
+				"deepest_path": "cast_vote > func[39] > func[40] > func[30] > func[31] > func[70] > func[38]",
+				"bounded": true,
+				"reserved_over_estimate": "2340.6x",
+				"defined_functions": 97,
+				"functions_with_frames": 54,
+				"indirect_call_functions": 0,
+				"indirect_targets_resolved": true,
+				"dynamic_frames": [],
+				"recursive_functions": [],
+				"largest_frames": [
+					{
+						"function": "func[39]",
+						"bytes": 208
+					},
+					{
+						"function": "add_option",
+						"bytes": 144
+					},
+					{
+						"function": "func[114]",
+						"bytes": 144
+					},
+					{
+						"function": "close_round",
+						"bytes": 128
+					},
+					{
+						"function": "func[40]",
+						"bytes": 128
+					}
+				],
+				"entries": [
+					{
+						"entry": "cast_vote",
+						"bytes": 448,
+						"bounded": true
+					},
+					{
+						"entry": "record_vote",
+						"bytes": 432,
+						"bounded": true
+					},
+					{
+						"entry": "add_option",
+						"bytes": 352,
+						"bounded": true
+					},
+					{
+						"entry": "close_round",
+						"bytes": 336,
+						"bounded": true
+					},
+					{
+						"entry": "get_round",
+						"bytes": 288,
+						"bounded": true
+					},
+					{
+						"entry": "renounce_role",
+						"bytes": 288,
+						"bounded": true
+					},
+					{
+						"entry": "revoke_role",
+						"bytes": 288,
+						"bounded": true
+					},
+					{
+						"entry": "get_round_status",
+						"bytes": 272,
+						"bounded": true
+					},
+					{
+						"entry": "grant_role",
+						"bytes": 256,
+						"bounded": true
+					},
+					{
+						"entry": "create_round",
+						"bytes": 240,
+						"bounded": true
+					},
+					{
+						"entry": "get_option",
+						"bytes": 208,
+						"bounded": true
+					},
+					{
+						"entry": "get_vote",
+						"bytes": 208,
+						"bounded": true
+					},
+					{
+						"entry": "renounce_admin",
+						"bytes": 160,
+						"bounded": true
+					},
+					{
+						"entry": "get_role_admin",
+						"bytes": 144,
+						"bounded": true
+					},
+					{
+						"entry": "accept_admin_transfer",
+						"bytes": 128,
+						"bounded": true
+					},
+					{
+						"entry": "get_role_member",
+						"bytes": 128,
+						"bounded": true
+					},
+					{
+						"entry": "has_role",
+						"bytes": 128,
+						"bounded": true
+					},
+					{
+						"entry": "set_role_admin",
+						"bytes": 128,
+						"bounded": true
+					},
+					{
+						"entry": "transfer_admin_role",
+						"bytes": 128,
+						"bounded": true
+					},
+					{
+						"entry": "get_next_option_id",
+						"bytes": 112,
+						"bounded": true
+					},
+					{
+						"entry": "get_role_member_count",
+						"bytes": 112,
+						"bounded": true
+					},
+					{
+						"entry": "get_voter_count",
+						"bytes": 112,
+						"bounded": true
+					},
+					{
+						"entry": "get_admin",
+						"bytes": 96,
+						"bounded": true
+					},
+					{
+						"entry": "get_reputation_contract",
+						"bytes": 96,
+						"bounded": true
+					},
+					{
+						"entry": "get_voter_tier",
+						"bytes": 96,
+						"bounded": true
+					},
+					{
+						"entry": "set_reputation_contract",
+						"bytes": 96,
+						"bounded": true
+					},
+					{
+						"entry": "__constructor",
+						"bytes": 80,
+						"bounded": true
+					},
+					{
+						"entry": "get_next_round_id",
+						"bytes": 80,
+						"bounded": true
+					},
+					{
+						"entry": "admin_role",
+						"bytes": 16,
+						"bounded": true
+					},
+					{
+						"entry": "recorder_role",
+						"bytes": 16,
+						"bounded": true
+					}
+				]
+			}
+		},
+		{
+			"label": "candidate",
+			"wasm_bytes": 26421,
+			"memory": {
+				"min_pages": 1,
+				"max_pages": null,
+				"initial_bytes": 65536,
+				"stack_pointer_init": 32768,
+				"stack_first": true,
+				"stack_reserved_bytes": 32768,
+				"data_start": 32768,
+				"data_end": 34157,
+				"memory_grow_functions": 0
+			},
+			"stack_estimate": {
+				"max_bytes": 448,
+				"deepest_entry": "cast_vote",
+				"deepest_path": "cast_vote > func[39] > func[40] > func[30] > func[31] > func[70] > func[38]",
+				"bounded": true,
+				"reserved_over_estimate": "73.1x",
+				"defined_functions": 97,
+				"functions_with_frames": 54,
+				"indirect_call_functions": 0,
+				"indirect_targets_resolved": true,
+				"dynamic_frames": [],
+				"recursive_functions": [],
+				"largest_frames": [
+					{
+						"function": "func[39]",
+						"bytes": 208
+					},
+					{
+						"function": "add_option",
+						"bytes": 144
+					},
+					{
+						"function": "func[114]",
+						"bytes": 144
+					},
+					{
+						"function": "close_round",
+						"bytes": 128
+					},
+					{
+						"function": "func[40]",
+						"bytes": 128
+					}
+				],
+				"entries": [
+					{
+						"entry": "cast_vote",
+						"bytes": 448,
+						"bounded": true
+					},
+					{
+						"entry": "record_vote",
+						"bytes": 432,
+						"bounded": true
+					},
+					{
+						"entry": "add_option",
+						"bytes": 352,
+						"bounded": true
+					},
+					{
+						"entry": "close_round",
+						"bytes": 336,
+						"bounded": true
+					},
+					{
+						"entry": "get_round",
+						"bytes": 288,
+						"bounded": true
+					},
+					{
+						"entry": "renounce_role",
+						"bytes": 288,
+						"bounded": true
+					},
+					{
+						"entry": "revoke_role",
+						"bytes": 288,
+						"bounded": true
+					},
+					{
+						"entry": "get_round_status",
+						"bytes": 272,
+						"bounded": true
+					},
+					{
+						"entry": "grant_role",
+						"bytes": 256,
+						"bounded": true
+					},
+					{
+						"entry": "create_round",
+						"bytes": 240,
+						"bounded": true
+					},
+					{
+						"entry": "get_option",
+						"bytes": 208,
+						"bounded": true
+					},
+					{
+						"entry": "get_vote",
+						"bytes": 208,
+						"bounded": true
+					},
+					{
+						"entry": "renounce_admin",
+						"bytes": 160,
+						"bounded": true
+					},
+					{
+						"entry": "get_role_admin",
+						"bytes": 144,
+						"bounded": true
+					},
+					{
+						"entry": "accept_admin_transfer",
+						"bytes": 128,
+						"bounded": true
+					},
+					{
+						"entry": "get_role_member",
+						"bytes": 128,
+						"bounded": true
+					},
+					{
+						"entry": "has_role",
+						"bytes": 128,
+						"bounded": true
+					},
+					{
+						"entry": "set_role_admin",
+						"bytes": 128,
+						"bounded": true
+					},
+					{
+						"entry": "transfer_admin_role",
+						"bytes": 128,
+						"bounded": true
+					},
+					{
+						"entry": "get_next_option_id",
+						"bytes": 112,
+						"bounded": true
+					},
+					{
+						"entry": "get_role_member_count",
+						"bytes": 112,
+						"bounded": true
+					},
+					{
+						"entry": "get_voter_count",
+						"bytes": 112,
+						"bounded": true
+					},
+					{
+						"entry": "get_admin",
+						"bytes": 96,
+						"bounded": true
+					},
+					{
+						"entry": "get_reputation_contract",
+						"bytes": 96,
+						"bounded": true
+					},
+					{
+						"entry": "get_voter_tier",
+						"bytes": 96,
+						"bounded": true
+					},
+					{
+						"entry": "set_reputation_contract",
+						"bytes": 96,
+						"bounded": true
+					},
+					{
+						"entry": "__constructor",
+						"bytes": 80,
+						"bounded": true
+					},
+					{
+						"entry": "get_next_round_id",
+						"bytes": 80,
+						"bounded": true
+					},
+					{
+						"entry": "admin_role",
+						"bytes": 16,
+						"bounded": true
+					},
+					{
+						"entry": "recorder_role",
+						"bytes": 16,
+						"bounded": true
+					}
+				]
+			}
+		}
+	]
+}

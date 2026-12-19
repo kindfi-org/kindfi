@@ -1,0 +1,351 @@
+{
+	"host": "soroban-sdk 28.0.0 testutils (soroban-env-host 28.0.2)",
+	"artifacts": [
+		{
+			"label": "baseline",
+			"sha256": "dcb52180d1cb9b3ab0b12ea4b12456571dd663113d4d3100adc511fabd460bf6"
+		},
+		{
+			"label": "candidate",
+			"sha256": "ce512f742fb9ff0fd876db1b1b41107b2e7fd3c5ce5a84dad5750d0f4249d4de"
+		}
+	],
+	"steps": [
+		{
+			"scenario": "basic",
+			"step": "create_round",
+			"baseline": {
+				"instructions": 695696,
+				"mem_bytes": 1258219,
+				"linear_memory_bytes": 1114112,
+				"write_entries": 3,
+				"write_bytes": 788,
+				"events_bytes": 296,
+				"fee_total_stroops": 8630784
+			},
+			"candidate": {
+				"instructions": 564624,
+				"mem_bytes": 209643,
+				"linear_memory_bytes": 65536,
+				"write_entries": 3,
+				"write_bytes": 788,
+				"events_bytes": 296,
+				"fee_total_stroops": 8630693
+			},
+			"delta": {
+				"instructions": -131072,
+				"mem_bytes": -1048576,
+				"linear_memory_bytes": -1048576,
+				"fee_total_stroops": -91
+			}
+		},
+		{
+			"scenario": "basic",
+			"step": "add_option",
+			"baseline": {
+				"instructions": 834150,
+				"mem_bytes": 1270520,
+				"linear_memory_bytes": 1114112,
+				"write_entries": 4,
+				"write_bytes": 860,
+				"events_bytes": 176,
+				"fee_total_stroops": 6297723
+			},
+			"candidate": {
+				"instructions": 703078,
+				"mem_bytes": 221944,
+				"linear_memory_bytes": 65536,
+				"write_entries": 4,
+				"write_bytes": 860,
+				"events_bytes": 176,
+				"fee_total_stroops": 6297632
+			},
+			"delta": {
+				"instructions": -131072,
+				"mem_bytes": -1048576,
+				"linear_memory_bytes": -1048576,
+				"fee_total_stroops": -91
+			}
+		},
+		{
+			"scenario": "basic",
+			"step": "record_vote",
+			"baseline": {
+				"instructions": 918563,
+				"mem_bytes": 1279262,
+				"linear_memory_bytes": 1114112,
+				"write_entries": 4,
+				"write_bytes": 752,
+				"events_bytes": 236,
+				"fee_total_stroops": 8194679
+			},
+			"candidate": {
+				"instructions": 787491,
+				"mem_bytes": 230686,
+				"linear_memory_bytes": 65536,
+				"write_entries": 4,
+				"write_bytes": 752,
+				"events_bytes": 236,
+				"fee_total_stroops": 8194588
+			},
+			"delta": {
+				"instructions": -131072,
+				"mem_bytes": -1048576,
+				"linear_memory_bytes": -1048576,
+				"fee_total_stroops": -91
+			}
+		},
+		{
+			"scenario": "basic",
+			"step": "cast_vote",
+			"baseline": {
+				"instructions": 908252,
+				"mem_bytes": 1278879,
+				"linear_memory_bytes": 1114112,
+				"write_entries": 4,
+				"write_bytes": 752,
+				"events_bytes": 236,
+				"fee_total_stroops": 4935435
+			},
+			"candidate": {
+				"instructions": 777180,
+				"mem_bytes": 230303,
+				"linear_memory_bytes": 65536,
+				"write_entries": 4,
+				"write_bytes": 752,
+				"events_bytes": 236,
+				"fee_total_stroops": 4935344
+			},
+			"delta": {
+				"instructions": -131072,
+				"mem_bytes": -1048576,
+				"linear_memory_bytes": -1048576,
+				"fee_total_stroops": -91
+			}
+		},
+		{
+			"scenario": "basic",
+			"step": "close_round",
+			"baseline": {
+				"instructions": 837100,
+				"mem_bytes": 1263573,
+				"linear_memory_bytes": 1114112,
+				"write_entries": 2,
+				"write_bytes": 456,
+				"events_bytes": 160,
+				"fee_total_stroops": 2246632
+			},
+			"candidate": {
+				"instructions": 706028,
+				"mem_bytes": 214997,
+				"linear_memory_bytes": 65536,
+				"write_entries": 2,
+				"write_bytes": 456,
+				"events_bytes": 160,
+				"fee_total_stroops": 2246541
+			},
+			"delta": {
+				"instructions": -131072,
+				"mem_bytes": -1048576,
+				"linear_memory_bytes": -1048576,
+				"fee_total_stroops": -91
+			}
+		},
+		{
+			"scenario": "populated",
+			"step": "create_round (1 KiB title)",
+			"baseline": {
+				"instructions": 695932,
+				"mem_bytes": 1259162,
+				"linear_memory_bytes": 1114112,
+				"write_entries": 3,
+				"write_bytes": 1728,
+				"events_bytes": 1236,
+				"fee_total_stroops": 18036178
+			},
+			"candidate": {
+				"instructions": 564860,
+				"mem_bytes": 210586,
+				"linear_memory_bytes": 65536,
+				"write_entries": 3,
+				"write_bytes": 1728,
+				"events_bytes": 1236,
+				"fee_total_stroops": 18036086
+			},
+			"delta": {
+				"instructions": -131072,
+				"mem_bytes": -1048576,
+				"linear_memory_bytes": -1048576,
+				"fee_total_stroops": -92
+			}
+		},
+		{
+			"scenario": "populated",
+			"step": "add_option (first)",
+			"baseline": {
+				"instructions": 834908,
+				"mem_bytes": 1273549,
+				"linear_memory_bytes": 1114112,
+				"write_entries": 4,
+				"write_bytes": 2000,
+				"events_bytes": 376,
+				"fee_total_stroops": 8299674
+			},
+			"candidate": {
+				"instructions": 703836,
+				"mem_bytes": 224973,
+				"linear_memory_bytes": 65536,
+				"write_entries": 4,
+				"write_bytes": 2000,
+				"events_bytes": 376,
+				"fee_total_stroops": 8299582
+			},
+			"delta": {
+				"instructions": -131072,
+				"mem_bytes": -1048576,
+				"linear_memory_bytes": -1048576,
+				"fee_total_stroops": -92
+			}
+		},
+		{
+			"scenario": "populated",
+			"step": "add_option (#20)",
+			"baseline": {
+				"instructions": 905366,
+				"mem_bytes": 1291669,
+				"linear_memory_bytes": 1114112,
+				"write_entries": 4,
+				"write_bytes": 2000,
+				"events_bytes": 376,
+				"fee_total_stroops": 7257182
+			},
+			"candidate": {
+				"instructions": 774294,
+				"mem_bytes": 243093,
+				"linear_memory_bytes": 65536,
+				"write_entries": 4,
+				"write_bytes": 2000,
+				"events_bytes": 376,
+				"fee_total_stroops": 7257091
+			},
+			"delta": {
+				"instructions": -131072,
+				"mem_bytes": -1048576,
+				"linear_memory_bytes": -1048576,
+				"fee_total_stroops": -91
+			}
+		},
+		{
+			"scenario": "populated",
+			"step": "record_vote (first voter)",
+			"baseline": {
+				"instructions": 1016754,
+				"mem_bytes": 1310181,
+				"linear_memory_bytes": 1114112,
+				"write_entries": 4,
+				"write_bytes": 952,
+				"events_bytes": 236,
+				"fee_total_stroops": 8194919
+			},
+			"candidate": {
+				"instructions": 885682,
+				"mem_bytes": 261605,
+				"linear_memory_bytes": 65536,
+				"write_entries": 4,
+				"write_bytes": 952,
+				"events_bytes": 236,
+				"fee_total_stroops": 8194827
+			},
+			"delta": {
+				"instructions": -131072,
+				"mem_bytes": -1048576,
+				"linear_memory_bytes": -1048576,
+				"fee_total_stroops": -92
+			}
+		},
+		{
+			"scenario": "populated",
+			"step": "record_vote (voter #60)",
+			"baseline": {
+				"instructions": 1157017,
+				"mem_bytes": 1358119,
+				"linear_memory_bytes": 1114112,
+				"write_entries": 4,
+				"write_bytes": 952,
+				"events_bytes": 236,
+				"fee_total_stroops": 4935780
+			},
+			"candidate": {
+				"instructions": 1025945,
+				"mem_bytes": 309543,
+				"linear_memory_bytes": 65536,
+				"write_entries": 4,
+				"write_bytes": 952,
+				"events_bytes": 236,
+				"fee_total_stroops": 4935689
+			},
+			"delta": {
+				"instructions": -131072,
+				"mem_bytes": -1048576,
+				"linear_memory_bytes": -1048576,
+				"fee_total_stroops": -91
+			}
+		},
+		{
+			"scenario": "populated",
+			"step": "cast_vote (populated)",
+			"baseline": {
+				"instructions": 1189714,
+				"mem_bytes": 1385136,
+				"linear_memory_bytes": 1114112,
+				"write_entries": 4,
+				"write_bytes": 952,
+				"events_bytes": 236,
+				"fee_total_stroops": 4935803
+			},
+			"candidate": {
+				"instructions": 1058642,
+				"mem_bytes": 336560,
+				"linear_memory_bytes": 65536,
+				"write_entries": 4,
+				"write_bytes": 952,
+				"events_bytes": 236,
+				"fee_total_stroops": 4935712
+			},
+			"delta": {
+				"instructions": -131072,
+				"mem_bytes": -1048576,
+				"linear_memory_bytes": -1048576,
+				"fee_total_stroops": -91
+			}
+		},
+		{
+			"scenario": "populated",
+			"step": "close_round (20 options, 63 voters)",
+			"baseline": {
+				"instructions": 2132721,
+				"mem_bytes": 1367965,
+				"linear_memory_bytes": 1114112,
+				"write_entries": 2,
+				"write_bytes": 1396,
+				"events_bytes": 160,
+				"fee_total_stroops": 2248268
+			},
+			"candidate": {
+				"instructions": 2001649,
+				"mem_bytes": 319389,
+				"linear_memory_bytes": 65536,
+				"write_entries": 2,
+				"write_bytes": 1396,
+				"events_bytes": 160,
+				"fee_total_stroops": 2248177
+			},
+			"delta": {
+				"instructions": -131072,
+				"mem_bytes": -1048576,
+				"linear_memory_bytes": -1048576,
+				"fee_total_stroops": -91
+			}
+		}
+	]
+}
