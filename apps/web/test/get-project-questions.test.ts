@@ -31,10 +31,7 @@ function makeFakeClient({
 					inCalls.push({ table, column, values })
 					return builder
 				},
-				// biome-ignore lint/suspicious/noThenProperty: Supabase builders are thenable
-				then: (
-					resolve: (value: { data: Row[]; error: Error | null }) => void,
-				) =>
+				then: (resolve: (value: { data: Row[]; error: Error | null }) => void) =>
 					resolve(
 						table === 'comments'
 							? { data: comments, error: commentsError }
@@ -87,9 +84,7 @@ describe('getProjectQuestions', () => {
 				author_id: 'missing-author',
 			},
 		]
-		const profiles = [
-			{ id: 'author-1', display_name: 'Ana', image_url: '/ana.png' },
-		]
+		const profiles = [{ id: 'author-1', display_name: 'Ana', image_url: '/ana.png' }]
 		const { client, queriedTables, inCalls } = makeFakeClient({
 			comments,
 			profiles,
@@ -128,9 +123,7 @@ describe('getProjectQuestions', () => {
 			commentsError: new Error('comments failed'),
 		})
 
-		expect(getProjectQuestions(client, 'project-1')).rejects.toThrow(
-			'comments failed',
-		)
+		expect(getProjectQuestions(client, 'project-1')).rejects.toThrow('comments failed')
 		expect(queriedTables).toEqual(['comments'])
 	})
 
@@ -140,8 +133,6 @@ describe('getProjectQuestions', () => {
 			profilesError: new Error('profiles failed'),
 		})
 
-		expect(getProjectQuestions(client, 'project-1')).rejects.toThrow(
-			'profiles failed',
-		)
+		expect(getProjectQuestions(client, 'project-1')).rejects.toThrow('profiles failed')
 	})
 })
