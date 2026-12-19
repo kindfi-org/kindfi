@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
+import { canonicalFromDbStatus } from '../lib/kyc/status'
+import type { CanonicalKycStatus, KycDbStatus } from '../lib/kyc/types'
 
 /**
  * Issue #1169: KYC approval must not trigger automatic Pollar wallet creation,
@@ -228,44 +230,145 @@ const createKycSchemaMock = () => ({
 	},
 })
 
-mock.module('@packages/lib/supabase', () => ({
-	supabase: createServiceRoleMock(),
-}))
+const installSuiteMocks = () => {
+	mock.module('@packages/lib/supabase', () => ({
+		supabase: createServiceRoleMock(),
+	}))
 
-mock.module('@/lib/logger', () => ({
-	logger: { error: () => undefined, warn: () => undefined, info: () => undefined },
-}))
+	mock.module('@/lib/logger', () => ({
+		logger: { error: () => undefined, warn: () => undefined, info: () => undefined },
+	}))
 
-mock.module('~/lib/logger', () => ({
-	logger: { error: () => undefined, warn: () => undefined, info: () => undefined },
-}))
+	mock.module('~/lib/logger', () => ({
+		logger: { error: () => undefined, warn: () => undefined, info: () => undefined },
+	}))
 
-mock.module('~/lib/kyc/supabase-kyc-client', () => ({
-	getKycSchemaClient: () => createKycSchemaMock(),
-}))
+	mock.module('../lib/kyc/supabase-kyc-client', () => ({
+		getKycSchemaClient: () => createKycSchemaMock(),
+	}))
 
-mock.module('~/lib/pollar/bridge/link-pollar-user', () => ({
-	activatePollarWalletForProfile: async () => {
-		pollarSpy.activateCalls += 1
-		if (pollarSpy.outage) throw new Error('Pollar upstream 503')
-	},
-	linkPollarUser: async () => {
-		pollarSpy.createCalls += 1
-		if (pollarSpy.outage) throw new Error('Pollar upstream 503')
-	},
-}))
+	mock.module('~/lib/kyc/supabase-kyc-client', () => ({
+		getKycSchemaClient: () => createKycSchemaMock(),
+	}))
 
-mock.module('~/lib/pollar/bridge/verify-pollar-token', () => ({
-	activatePollarWallet: async () => {
-		pollarSpy.activateCalls += 1
-		pollarSpy.fundCalls += 1
-		if (pollarSpy.outage) throw new Error('Pollar upstream 503')
-	},
-}))
+	mock.module('../lib/kyc/session-service', () => ({
+		findDiditSessionBySessionId: async (sessionId: string) => {
+			const row = db.sessions.get(sessionId)
+			if (!row) return null
+			return {
+				id: row.id,
+				userId: row.user_id,
+				kycReviewId: row.kyc_review_id,
+				sessionId: row.session_id,
+				verificationUrl: row.verification_url,
+				diditStatus: row.didit_status,
+				canonicalStatus: row.canonical_status,
+				lastProviderEventId: row.last_provider_event_id,
+				lastProviderEventAt: row.last_provider_event_at,
+			}
+		},
+		findLatestDiditSessionForUser: async (userId: string) => {
+			const row = [...db.sessions.values()].find((s) => s.user_id === userId)
+			if (!row) return null
+			return {
+				id: row.id,
+				userId: row.user_id,
+				kycReviewId: row.kyc_review_id,
+				sessionId: row.session_id,
+				verificationUrl: row.verification_url,
+				diditStatus: row.didit_status,
+				canonicalStatus: row.canonical_status,
+				lastProviderEventId: row.last_provider_event_id,
+				lastProviderEventAt: row.last_provider_event_at,
+			}
+		},
+		resolveKycStatus: (params: {
+			sessionStatus: CanonicalKycStatus | null
+			reviewStatus: KycDbStatus | null
+		}): CanonicalKycStatus => {
+			if (
+				params.sessionStatus === 'approved' ||
+				canonicalFromDbStatus(params.reviewStatus) === 'approved'
+			) {
+				return 'approved'
+			}
+			return params.sessionStatus ?? canonicalFromDbStatus(params.reviewStatus)
+		},
+		hasAnyApprovedSessionForUser: async (userId: string) =>
+			[...db.sessions.values()].some(
+				(s) => s.user_id === userId && s.canonical_status === 'approved',
+			),
+		getCanonicalKycStatusForUser: async (userId: string): Promise<CanonicalKycStatus> => {
+			const session = [...db.sessions.values()].find((s) => s.user_id === userId)
+			const review = [...db.reviews.values()].find((r) => r.user_id === userId)
+			const reviewCanonical = canonicalFromDbStatus((review?.status as KycDbStatus) ?? null)
+			if (session?.canonical_status === 'approved' || reviewCanonical === 'approved') {
+				return 'approved'
+			}
+			return (session?.canonical_status as CanonicalKycStatus | undefined) ?? reviewCanonical
+		},
+		upsertKycReviewStatus: async (params: {
+			userId: string
+			canonicalStatus: string
+			existingReviewId?: string | null
+		}) => {
+			const existing = params.existingReviewId
+				? db.reviews.get(params.existingReviewId)
+				: [...db.reviews.values()].find((r) => r.user_id === params.userId)
+			if (existing) {
+				existing.status = params.canonicalStatus
+				return existing.id
+			}
+			const id = `review-${db.nextReviewSeq++}`
+			db.reviews.set(id, { id, user_id: params.userId, status: params.canonicalStatus })
+			return id
+		},
+		recordKycStatusTransition: async (entry: {
+			userId: string
+			sessionId?: string | null
+			fromCanonicalStatus?: string | null
+			toCanonicalStatus: string
+			source: string
+		}) => {
+			if (entry.fromCanonicalStatus === entry.toCanonicalStatus) {
+				return
+			}
+			db.statusHistory.push({
+				user_id: entry.userId,
+				session_id: entry.sessionId ?? null,
+				from_canonical_status: entry.fromCanonicalStatus ?? null,
+				to_canonical_status: entry.toCanonicalStatus,
+				source: entry.source,
+			})
+		},
+	}))
+
+	mock.module('~/lib/pollar/bridge/link-pollar-user', () => ({
+		activatePollarWalletForProfile: async () => {
+			pollarSpy.activateCalls += 1
+			if (pollarSpy.outage) throw new Error('Pollar upstream 503')
+		},
+		linkPollarUser: async () => {
+			pollarSpy.createCalls += 1
+			if (pollarSpy.outage) throw new Error('Pollar upstream 503')
+		},
+	}))
+
+	mock.module('~/lib/pollar/bridge/verify-pollar-token', () => ({
+		activatePollarWallet: async () => {
+			pollarSpy.activateCalls += 1
+			pollarSpy.fundCalls += 1
+			if (pollarSpy.outage) throw new Error('Pollar upstream 503')
+		},
+	}))
+}
+
+installSuiteMocks()
 
 const { applyDiditStatusUpdate } = await import('~/lib/kyc/webhook-service')
 
 beforeEach(() => {
+	installSuiteMocks()
 	resetFixtures()
 })
 
