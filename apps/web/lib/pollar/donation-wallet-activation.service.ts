@@ -1447,19 +1447,11 @@ export async function activatePollarWalletForDonation(
 				return postPreflightIneligibility
 			}
 
-			// Step 1c: Re-check linked wallet address immediately before paid dispatch so a relink
-			// during preflight/eligibility never sends sponsored funding for the stale address.
-			const preDispatchProfile = await loadProfile(input.userId)
-			if (preDispatchProfile?.pollarWalletAddress?.trim() !== rawWalletAddress) {
-				return buildRecoverableResult({
-					httpStatus: 503,
-					code: 'WALLET_CHANGED',
-					error: 'Your linked Pollar wallet changed during activation. Please retry.',
-				})
-			}
-
-			// Step 1d: Require an active owned lock lease right before paid dispatch so neither a
-			// Redis outage nor an expired lease can dispatch overlapping funding calls across instances.
+			// Step 1c: Require and renew an owned lock lease before the final wallet reread so
+			// neither a Redis outage nor an expired lease can dispatch overlapping funding calls.
+			// Note: Pollar `POST /wallets/fund` only accepts `{ publicKey }` (no client fencing
+			// token or idempotency key header), so Stellar's single-CreateAccount invariant and
+			// `409 WALLET_ALREADY_FUNDED` reconciliation backstop the irreducible post-renewal window.
 			if (lockResult.status !== 'acquired') {
 				return buildRecoverableResult({
 					httpStatus: 503,
@@ -1484,6 +1476,17 @@ export async function activatePollarWalletForDonation(
 						retryAfterSeconds: 2,
 					})
 				}
+			}
+
+			// Step 1d: Re-check linked wallet address after lease renewal and immediately before
+			// paid dispatch so a relink during preflight/eligibility/renewal never funds a stale wallet.
+			const preDispatchProfile = await loadProfile(input.userId)
+			if (preDispatchProfile?.pollarWalletAddress?.trim() !== rawWalletAddress) {
+				return buildRecoverableResult({
+					httpStatus: 503,
+					code: 'WALLET_CHANGED',
+					error: 'Your linked Pollar wallet changed during activation. Please retry.',
+				})
 			}
 
 			// Step 2: Provider confirmed wallet is unfunded and lease is owned — attempt sponsored activation.
