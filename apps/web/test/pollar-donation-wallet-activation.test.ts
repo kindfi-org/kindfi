@@ -402,7 +402,7 @@ describe('POST /api/pollar/wallets/activate — route & auth contract', () => {
 		expect(h.mocks.recordActivationCompleted).toHaveBeenCalledTimes(1)
 	})
 
-	test('exported route enforces rate limiting and returns 429 when blocked', async () => {
+	test('exported route enforces rate limiting and returns typed checkout 429 when blocked', async () => {
 		mockRateLimitIncrement.mockImplementation(async () => ({
 			isBlocked: true,
 			attemptsRemaining: 0,
@@ -414,11 +414,45 @@ describe('POST /api/pollar/wallets/activate — route & auth contract', () => {
 		const body = await res.json()
 
 		expect(res.status).toBe(429)
-		expect(body).toEqual({ error: 'Too many requests. Please try again later.' })
+		expect(res.headers.get('Retry-After')).toBe('1800')
+		expect(res.headers.get('Cache-Control')).toBe('no-store')
+		expect(body).toEqual({
+			success: false,
+			ready: false,
+			outcome: 'recoverable_failure',
+			code: 'RATE_LIMITED',
+			retryable: true,
+			retryAfterSeconds: 1800,
+			error: 'Too many requests. Please try again later.',
+		})
 		expect(mockRateLimitIncrement).toHaveBeenCalledWith(
 			AUTHENTICATED_USER_ID,
 			'/api/pollar/wallets/activate',
 		)
+	})
+
+	test('route handler catches unexpected failures and returns typed 500 without retrying request', async () => {
+		let sessionCalls = 0
+		const handler = createPollarWalletActivatePostHandler({
+			isPollarEnabled: () => true,
+			getSession: async () => {
+				sessionCalls += 1
+				throw new Error('session store boom')
+			},
+		})
+
+		const res = await handler(makeRequest({ projectId: VALID_PROJECT_ID, amount: 25 }))
+		const body = await res.json()
+
+		expect(res.status).toBe(500)
+		expect(sessionCalls).toBe(1)
+		expect(body).toMatchObject({
+			success: false,
+			ready: false,
+			outcome: 'recoverable_failure',
+			code: 'INTERNAL_ERROR',
+			retryable: true,
+		})
 	})
 })
 
@@ -447,6 +481,7 @@ describe('activatePollarWalletForDonation — eligibility & missing wallet rules
 		expect(devHidden.body.code).toBe('PROJECT_NOT_FOUND')
 
 		h.setProfile(makeProfile({ role: 'admin', pollarWalletActivatedAt: '2026-12-18T00:00:00Z' }))
+		h.mocks.checkProviderWalletState.mockImplementation(async () => ({ state: 'funded' }))
 		const devAdmin = await activatePollarWalletForDonation(
 			{ userId: AUTHENTICATED_USER_ID, projectId: VALID_PROJECT_ID, amount: 25 },
 			h.deps,
@@ -603,9 +638,10 @@ describe('activatePollarWalletForDonation — eligibility & missing wallet rules
 })
 
 describe('activatePollarWalletForDonation — already active, reconciliation, concurrency & timeouts', () => {
-	test('returns 200 ALREADY_ACTIVE with zero provider calls when wallet is already activated in DB', async () => {
+	test('returns 200 ALREADY_ACTIVE without a paid funding call when DB timestamp is verified funded', async () => {
 		const h = createHarness()
 		h.setProfile(makeProfile({ pollarWalletActivatedAt: '2026-12-10T08:00:00.000Z' }))
+		h.mocks.checkProviderWalletState.mockImplementation(async () => ({ state: 'funded' }))
 
 		const res = await activatePollarWalletForDonation(
 			{ userId: AUTHENTICATED_USER_ID, projectId: VALID_PROJECT_ID, amount: 25 },
@@ -622,9 +658,119 @@ describe('activatePollarWalletForDonation — already active, reconciliation, co
 			alreadyActive: true,
 			activatedAt: '2026-12-10T08:00:00.000Z',
 		})
-		expect(h.mocks.checkProviderWalletState).not.toHaveBeenCalled()
+		expect(h.mocks.checkProviderWalletState).toHaveBeenCalledTimes(1)
 		expect(h.mocks.fundProviderWallet).not.toHaveBeenCalled()
 		expect(h.mocks.recordActivationCompleted).not.toHaveBeenCalled()
+	})
+
+	test('heals stale activation timestamp instead of returning ALREADY_ACTIVE when current wallet is unfunded', async () => {
+		const h = createHarness()
+		h.setProfile(makeProfile({ pollarWalletActivatedAt: '2026-12-10T08:00:00.000Z' }))
+		h.mocks.checkProviderWalletState.mockImplementation(async () => ({ state: 'unfunded' }))
+
+		const res = await activatePollarWalletForDonation(
+			{ userId: AUTHENTICATED_USER_ID, projectId: VALID_PROJECT_ID, amount: 25 },
+			h.deps,
+		)
+
+		expect(res.httpStatus).toBe(200)
+		expect(res.body).toMatchObject({
+			ready: true,
+			outcome: 'ready',
+			code: 'ACTIVATED',
+			alreadyActive: false,
+		})
+		expect(h.mocks.fundProviderWallet).toHaveBeenCalledTimes(1)
+		expect(h.mocks.recordActivationCompleted).toHaveBeenCalledTimes(1)
+	})
+
+	test('stops before provider or funding calls if linked wallet changes after acquiring lock', async () => {
+		let profileReads = 0
+		const h = createHarness({
+			loadProfile: mock(async () => {
+				profileReads += 1
+				if (profileReads === 1) {
+					return makeProfile()
+				}
+				return makeProfile({
+					pollarWalletAddress: 'GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB2',
+				})
+			}),
+		})
+
+		const res = await activatePollarWalletForDonation(
+			{ userId: AUTHENTICATED_USER_ID, projectId: VALID_PROJECT_ID, amount: 25 },
+			h.deps,
+		)
+
+		expect(res.httpStatus).toBe(503)
+		expect(res.body).toMatchObject({
+			success: false,
+			ready: false,
+			outcome: 'recoverable_failure',
+			code: 'WALLET_CHANGED',
+			retryable: true,
+		})
+		expect(h.mocks.checkProviderWalletState).not.toHaveBeenCalled()
+		expect(h.mocks.fundProviderWallet).not.toHaveBeenCalled()
+		expect(h.lockStore.heldKeys.size).toBe(0)
+	})
+
+	test('aborts before paid funding call if project closes during provider preflight', async () => {
+		const h = createHarness()
+		h.mocks.checkProviderWalletState.mockImplementation(async () => {
+			h.setProject(makeEligibleProject({ status: 'funded' }))
+			return { state: 'unfunded' }
+		})
+
+		const res = await activatePollarWalletForDonation(
+			{ userId: AUTHENTICATED_USER_ID, projectId: VALID_PROJECT_ID, amount: 25 },
+			h.deps,
+		)
+
+		expect(res.httpStatus).toBe(422)
+		expect(res.body).toMatchObject({
+			success: false,
+			ready: false,
+			outcome: 'ineligible_donation',
+			code: 'CAMPAIGN_COMPLETE',
+		})
+		expect(h.mocks.checkProviderWalletState).toHaveBeenCalledTimes(1)
+		expect(h.mocks.fundProviderWallet).not.toHaveBeenCalled()
+		expect(h.mocks.recordActivationCompleted).not.toHaveBeenCalled()
+		expect(h.lockStore.heldKeys.size).toBe(0)
+	})
+
+	test('keeps distributed lock held until completion persistence settles', async () => {
+		let resolvePersist!: (value: { ok: true; activatedAt: string }) => void
+		let markPersistStarted!: () => void
+		const persistStarted = new Promise<void>((resolve) => {
+			markPersistStarted = resolve
+		})
+
+		const h = createHarness({
+			recordActivationCompleted: mock(async () => {
+				markPersistStarted()
+				return new Promise<{ ok: true; activatedAt: string }>((resolve) => {
+					resolvePersist = resolve
+				})
+			}),
+		})
+
+		const pending = activatePollarWalletForDonation(
+			{ userId: AUTHENTICATED_USER_ID, projectId: VALID_PROJECT_ID, amount: 25 },
+			h.deps,
+		)
+
+		await persistStarted
+		expect(h.lockStore.heldKeys.size).toBe(1)
+		expect(h.lockStore.releaseCalls).toBe(0)
+
+		resolvePersist({ ok: true, activatedAt: '2026-12-19T12:00:00.000Z' })
+		const res = await pending
+		expect(res.httpStatus).toBe(200)
+		expect(h.lockStore.heldKeys.size).toBe(0)
+		expect(h.lockStore.releaseCalls).toBe(1)
 	})
 
 	test('reconciles provider state before funding and skips paid call when Pollar already funded the wallet', async () => {
@@ -784,7 +930,8 @@ describe('activatePollarWalletForDonation — already active, reconciliation, co
 		expect(resultA.body.code).toBe('ACTIVATED')
 		expect(sharedFund).toHaveBeenCalledTimes(1)
 
-		// Subsequent retry on Instance B sees persisted activation and returns ready with zero provider calls.
+		// Subsequent retry on Instance B verifies provider funded state and returns ready with zero new paid calls.
+		instanceB.mocks.checkProviderWalletState.mockImplementation(async () => ({ state: 'funded' }))
 		const retryB = await activatePollarWalletForDonation(
 			{ userId: AUTHENTICATED_USER_ID, projectId: VALID_PROJECT_ID, amount: 25 },
 			instanceB.deps,
@@ -1012,6 +1159,46 @@ describe('createPollarProviderClient & resolvePollarServerApiBaseUrl', () => {
 			})
 		})
 		expect(await timeoutClient.fundProviderWallet(VALID_POLLAR_G_ADDRESS)).toMatchObject({
+			state: 'timeout',
+		})
+
+		// Non-boolean `success: "false"` must never be accepted as funded on either balance or fund.
+		const stringFalseBalanceClient = makeClient(
+			async () =>
+				new Response(
+					JSON.stringify({
+						success: 'false',
+						content: { chain: 'stellar', address: VALID_POLLAR_G_ADDRESS, exists: true },
+					}),
+					{ status: 200 },
+				),
+		)
+		expect(
+			await stringFalseBalanceClient.checkProviderWalletState(VALID_POLLAR_G_ADDRESS),
+		).toMatchObject({
+			state: 'unavailable',
+		})
+
+		const stringFalseFundClient = makeClient(
+			async () => new Response(JSON.stringify({ success: 'false' }), { status: 200 }),
+		)
+		expect(await stringFalseFundClient.fundProviderWallet(VALID_POLLAR_G_ADDRESS)).toMatchObject({
+			state: 'unavailable',
+		})
+
+		// Timeout must stay active while consuming response body streams after headers arrive.
+		const makeStalledBodyResponse = () =>
+			({
+				ok: true,
+				status: 200,
+				headers: new Headers(),
+				text: () => new Promise<string>(() => {}),
+			}) as unknown as Response
+		const stalledBodyClient = makeClient(async () => makeStalledBodyResponse())
+		expect(await stalledBodyClient.checkProviderWalletState(VALID_POLLAR_G_ADDRESS)).toMatchObject({
+			state: 'timeout',
+		})
+		expect(await stalledBodyClient.fundProviderWallet(VALID_POLLAR_G_ADDRESS)).toMatchObject({
 			state: 'timeout',
 		})
 	})

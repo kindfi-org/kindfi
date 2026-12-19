@@ -48,7 +48,7 @@ export const donationWalletActivationRequestSchema = z.object({
 	amount: positiveFiniteAmountSchema,
 })
 
-export type DonationWalletActivationInput = {
+export interface DonationWalletActivationInput {
 	userId: string
 	projectId: string
 	amount: number
@@ -75,6 +75,9 @@ export type DonationWalletActivationIneligibleCode =
 	| 'KYC_REQUIRED'
 
 export type DonationWalletActivationRecoverableCode =
+	| 'RATE_LIMITED'
+	| 'WALLET_CHANGED'
+	| 'INTERNAL_ERROR'
 	| 'ACTIVATION_IN_PROGRESS'
 	| 'ACTIVATION_PENDING_USER_APPROVAL'
 	| 'PROVIDER_TIMEOUT'
@@ -89,7 +92,7 @@ export type DonationWalletActivationInvalidRequestCode =
 	| 'INVALID_DONATION_INPUT'
 	| 'AMOUNT_EXCEEDS_MAXIMUM'
 
-export type DonationWalletActivationReadyBody = {
+export interface DonationWalletActivationReadyBody {
 	success: true
 	ready: true
 	outcome: 'ready'
@@ -99,7 +102,7 @@ export type DonationWalletActivationReadyBody = {
 	activatedAt: string
 }
 
-export type DonationWalletActivationMissingWalletBody = {
+export interface DonationWalletActivationMissingWalletBody {
 	success: false
 	ready: false
 	outcome: 'missing_embedded_wallet'
@@ -108,7 +111,7 @@ export type DonationWalletActivationMissingWalletBody = {
 	error: string
 }
 
-export type DonationWalletActivationIneligibleBody = {
+export interface DonationWalletActivationIneligibleBody {
 	success: false
 	ready: false
 	outcome: 'ineligible_donation'
@@ -120,7 +123,7 @@ export type DonationWalletActivationIneligibleBody = {
 	minInvestment?: number
 }
 
-export type DonationWalletActivationRecoverableBody = {
+export interface DonationWalletActivationRecoverableBody {
 	success: false
 	ready: false
 	outcome: 'recoverable_failure'
@@ -131,7 +134,7 @@ export type DonationWalletActivationRecoverableBody = {
 	requestId?: string
 }
 
-export type DonationWalletActivationUnauthenticatedBody = {
+export interface DonationWalletActivationUnauthenticatedBody {
 	success: false
 	ready: false
 	outcome: 'unauthenticated'
@@ -140,7 +143,7 @@ export type DonationWalletActivationUnauthenticatedBody = {
 	error: string
 }
 
-export type DonationWalletActivationInvalidRequestBody = {
+export interface DonationWalletActivationInvalidRequestBody {
 	success: false
 	ready: false
 	outcome: 'invalid_request'
@@ -162,11 +165,11 @@ export type DonationWalletActivationResult =
 	| { httpStatus: 200; body: DonationWalletActivationReadyBody }
 	| { httpStatus: 409; body: DonationWalletActivationMissingWalletBody }
 	| { httpStatus: 403 | 404 | 422; body: DonationWalletActivationIneligibleBody }
-	| { httpStatus: 429 | 503 | 504; body: DonationWalletActivationRecoverableBody }
+	| { httpStatus: 429 | 500 | 503 | 504; body: DonationWalletActivationRecoverableBody }
 	| { httpStatus: 401; body: DonationWalletActivationUnauthenticatedBody }
 	| { httpStatus: 400; body: DonationWalletActivationInvalidRequestBody }
 
-export type DonationActivationProjectRecord = {
+export interface DonationActivationProjectRecord {
 	id: string
 	status: ProjectStatus
 	targetAmount: number
@@ -179,11 +182,16 @@ export type DonationActivationProjectRecord = {
 	} | null
 }
 
-export type DonationActivationProfileRecord = {
+export interface DonationActivationProfileRecord {
 	id: string
 	role: string | null
 	pollarWalletAddress: string | null
 	pollarWalletActivatedAt: string | null
+}
+
+export interface PollarProviderClient {
+	checkProviderWalletState: (walletAddress: string) => Promise<PollarWalletBalanceCheckResult>
+	fundProviderWallet: (walletAddress: string) => Promise<PollarWalletFundResult>
 }
 
 export type PollarWalletBalanceCheckResult =
@@ -417,25 +425,42 @@ function isAbortOrTimeoutError(error: unknown): boolean {
 	)
 }
 
-async function fetchWithTimeout(
+async function fetchTextWithTimeout(
 	fetchImpl: typeof fetch,
 	url: string,
 	init: RequestInit,
 	timeoutMs: number,
-): Promise<Response> {
+): Promise<{ response: Response; text: string }> {
 	const controller = new AbortController()
-	const timer = setTimeout(() => {
-		controller.abort(new DOMException('Pollar provider request timed out', 'TimeoutError'))
-	}, timeoutMs)
+	let timer: ReturnType<typeof setTimeout> | undefined
+
+	const timeoutPromise = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => {
+			const timeoutError = new DOMException('Pollar provider request timed out', 'TimeoutError')
+			controller.abort(timeoutError)
+			reject(timeoutError)
+		}, timeoutMs)
+	})
 
 	try {
-		return await fetchImpl(url, {
-			...init,
-			signal: controller.signal,
-			cache: 'no-store',
-		})
+		const requestPromise = (async () => {
+			const response = await fetchImpl(url, {
+				...init,
+				signal: controller.signal,
+				cache: 'no-store',
+			})
+			const text = await response.text()
+			return { response, text }
+		})()
+
+		// Suppress late rejections from an aborted stream if the timeout wins first.
+		requestPromise.catch(() => {})
+
+		return await Promise.race([requestPromise, timeoutPromise])
 	} finally {
-		clearTimeout(timer)
+		if (timer !== undefined) {
+			clearTimeout(timer)
+		}
 	}
 }
 
@@ -450,7 +475,9 @@ export interface CreatePollarProviderClientOptions {
  * Uses `GET /wallets/{address}/balance?chain=stellar` to reconcile on-chain state
  * before calling `POST /wallets/fund`.
  */
-export function createPollarProviderClient(options: CreatePollarProviderClientOptions = {}) {
+export function createPollarProviderClient(
+	options: CreatePollarProviderClientOptions = {},
+): PollarProviderClient {
 	const fetchImpl = options.fetchImpl ?? fetch
 	const getSettings = options.getSettings ?? getPollarServerSettings
 	const timeoutMs = options.timeoutMs ?? DEFAULT_PROVIDER_TIMEOUT_MS
@@ -468,7 +495,7 @@ export function createPollarProviderClient(options: CreatePollarProviderClientOp
 
 		const url = `${baseUrl}/wallets/${encodeURIComponent(walletAddress)}/balance?chain=stellar`
 		try {
-			const response = await fetchWithTimeout(
+			const { response, text } = await fetchTextWithTimeout(
 				fetchImpl,
 				url,
 				{
@@ -481,10 +508,13 @@ export function createPollarProviderClient(options: CreatePollarProviderClientOp
 				timeoutMs,
 			)
 
-			const text = await response.text()
 			const payload = parsePollarEnvelope<PollarBalanceContent>(text)
 
-			if (response.ok && payload?.success && typeof payload.content?.exists === 'boolean') {
+			if (
+				response.ok &&
+				payload?.success === true &&
+				typeof payload.content?.exists === 'boolean'
+			) {
 				return payload.content.exists ? { state: 'funded' } : { state: 'unfunded' }
 			}
 
@@ -552,7 +582,7 @@ export function createPollarProviderClient(options: CreatePollarProviderClientOp
 
 		const url = `${baseUrl}/wallets/fund`
 		try {
-			const response = await fetchWithTimeout(
+			const { response, text } = await fetchTextWithTimeout(
 				fetchImpl,
 				url,
 				{
@@ -567,11 +597,10 @@ export function createPollarProviderClient(options: CreatePollarProviderClientOp
 				timeoutMs,
 			)
 
-			const text = await response.text()
 			const payload = parsePollarEnvelope<PollarFundContent>(text)
 			const code = payload?.code
 
-			if (response.status === 200 && payload?.success) {
+			if (response.status === 200 && payload?.success === true) {
 				return { state: 'funded' }
 			}
 
@@ -892,7 +921,7 @@ function buildIneligibleResult(params: {
 }
 
 function buildRecoverableResult(params: {
-	httpStatus: 429 | 503 | 504
+	httpStatus: 429 | 500 | 503 | 504
 	code: DonationWalletActivationRecoverableCode
 	error: string
 	retryAfterSeconds?: number
@@ -1153,13 +1182,64 @@ export async function activatePollarWalletForDonation(
 		)
 	}
 
+	const mapBalanceCheckFailureToResult = (
+		check: Exclude<PollarWalletBalanceCheckResult, { state: 'funded' } | { state: 'unfunded' }>,
+	): DonationWalletActivationResult => {
+		switch (check.state) {
+			case 'missing_wallet':
+				return buildMissingWalletResult('PROVIDER_WALLET_NOT_FOUND', check.message)
+			case 'not_configured':
+				return buildRecoverableResult({
+					httpStatus: 503,
+					code: 'PROVIDER_NOT_CONFIGURED',
+					error: check.message,
+				})
+			case 'rate_limited':
+				return buildRecoverableResult({
+					httpStatus: 429,
+					code: 'PROVIDER_RATE_LIMITED',
+					error: check.message,
+					retryAfterSeconds: check.retryAfterSeconds,
+				})
+			case 'timeout':
+				return buildRecoverableResult({
+					httpStatus: 504,
+					code: 'PROVIDER_TIMEOUT',
+					error: check.message,
+				})
+			case 'unavailable':
+				return buildRecoverableResult({
+					httpStatus: 503,
+					code: 'PROVIDER_UNAVAILABLE',
+					error: check.message,
+				})
+		}
+	}
+
+	// Verify recorded activation timestamps against the read-only provider balance before returning
+	// ready (zero paid calls when funded; heals stale timestamps from legacy bridge/relink flows).
 	if (profile?.pollarWalletActivatedAt) {
-		return buildReadyResult({
-			code: 'ALREADY_ACTIVE',
-			walletAddress: rawWalletAddress,
-			alreadyActive: true,
-			activatedAt: profile.pollarWalletActivatedAt,
-		})
+		try {
+			const recordedCheck = await checkProviderWalletState(rawWalletAddress)
+			if (recordedCheck.state === 'funded') {
+				return buildReadyResult({
+					code: 'ALREADY_ACTIVE',
+					walletAddress: rawWalletAddress,
+					alreadyActive: true,
+					activatedAt: profile.pollarWalletActivatedAt,
+				})
+			}
+			if (recordedCheck.state !== 'unfunded') {
+				return mapBalanceCheckFailureToResult(recordedCheck)
+			}
+		} catch (error) {
+			logger.error('[Pollar] Failed to verify recorded wallet activation state', error)
+			return buildRecoverableResult({
+				httpStatus: 503,
+				code: 'PROVIDER_UNAVAILABLE',
+				error: 'Wallet provider is temporarily unreachable. Please retry.',
+			})
+		}
 	}
 
 	const singleFlightKey = `${input.userId}:${rawWalletAddress}`
@@ -1169,7 +1249,13 @@ export async function activatePollarWalletForDonation(
 	}
 
 	const runActivation = async (): Promise<DonationWalletActivationResult> => {
-		const lockResult = await lockStore.acquire(rawWalletAddress, lockTtlSeconds)
+		let lockResult: ActivationLockAcquireResult
+		try {
+			lockResult = await lockStore.acquire(rawWalletAddress, lockTtlSeconds)
+		} catch (error) {
+			logger.warn('[Pollar] Activation lock store failed on acquire; continuing best-effort', error)
+			lockResult = { status: 'unavailable' }
+		}
 
 		if (lockResult.status === 'busy') {
 			try {
@@ -1178,12 +1264,15 @@ export async function activatePollarWalletForDonation(
 					latestProfile?.pollarWalletAddress?.trim() === rawWalletAddress &&
 					latestProfile.pollarWalletActivatedAt
 				) {
-					return buildReadyResult({
-						code: 'ALREADY_ACTIVE',
-						walletAddress: rawWalletAddress,
-						alreadyActive: true,
-						activatedAt: latestProfile.pollarWalletActivatedAt,
-					})
+					const busyCheck = await checkProviderWalletState(rawWalletAddress)
+					if (busyCheck.state === 'funded') {
+						return buildReadyResult({
+							code: 'ALREADY_ACTIVE',
+							walletAddress: rawWalletAddress,
+							alreadyActive: true,
+							activatedAt: latestProfile.pollarWalletActivatedAt,
+						})
+					}
 				}
 			} catch (error) {
 				logger.warn('[Pollar] Failed to re-read profile while activation lock was busy', error)
@@ -1198,19 +1287,37 @@ export async function activatePollarWalletForDonation(
 		}
 
 		try {
-			// Re-check persisted activation inside the distributed lock to close TOCTOU races.
+			let confirmedUnfunded = false
+			let latestProfileRole = profile?.role ?? null
+
+			// Re-check persisted profile and wallet identity inside the distributed lock to close TOCTOU races.
 			if (lockResult.status === 'acquired') {
 				const latestProfile = await loadProfile(input.userId)
-				if (
-					latestProfile?.pollarWalletAddress?.trim() === rawWalletAddress &&
-					latestProfile.pollarWalletActivatedAt
-				) {
-					return buildReadyResult({
-						code: 'ALREADY_ACTIVE',
-						walletAddress: rawWalletAddress,
-						alreadyActive: true,
-						activatedAt: latestProfile.pollarWalletActivatedAt,
+				const latestWalletAddress = latestProfile?.pollarWalletAddress?.trim()
+				if (!latestProfile || !latestWalletAddress || latestWalletAddress !== rawWalletAddress) {
+					return buildRecoverableResult({
+						httpStatus: 503,
+						code: 'WALLET_CHANGED',
+						error: 'Your linked Pollar wallet changed during activation. Please retry.',
 					})
+				}
+
+				latestProfileRole = latestProfile.role ?? null
+
+				if (latestProfile.pollarWalletActivatedAt) {
+					const lockedCheck = await checkProviderWalletState(rawWalletAddress)
+					if (lockedCheck.state === 'funded') {
+						return buildReadyResult({
+							code: 'ALREADY_ACTIVE',
+							walletAddress: rawWalletAddress,
+							alreadyActive: true,
+							activatedAt: latestProfile.pollarWalletActivatedAt,
+						})
+					}
+					if (lockedCheck.state !== 'unfunded') {
+						return mapBalanceCheckFailureToResult(lockedCheck)
+					}
+					confirmedUnfunded = true
 				}
 			}
 
@@ -1241,50 +1348,43 @@ export async function activatePollarWalletForDonation(
 			}
 
 			// Step 1: Reconcile provider state before attempting a paid activation call.
-			const preCheck = await checkProviderWalletState(rawWalletAddress)
-			if (preCheck.state === 'funded') {
-				return persistAndReturnReady('RECONCILED_ACTIVE', true)
+			if (!confirmedUnfunded) {
+				const preCheck = await checkProviderWalletState(rawWalletAddress)
+				if (preCheck.state === 'funded') {
+					return await persistAndReturnReady('RECONCILED_ACTIVE', true)
+				}
+				if (preCheck.state !== 'unfunded') {
+					return mapBalanceCheckFailureToResult(preCheck)
+				}
 			}
-			if (preCheck.state === 'missing_wallet') {
-				return buildMissingWalletResult('PROVIDER_WALLET_NOT_FOUND', preCheck.message)
-			}
-			if (preCheck.state === 'not_configured') {
-				return buildRecoverableResult({
-					httpStatus: 503,
-					code: 'PROVIDER_NOT_CONFIGURED',
-					error: preCheck.message,
-				})
-			}
-			if (preCheck.state === 'rate_limited') {
-				return buildRecoverableResult({
-					httpStatus: 429,
-					code: 'PROVIDER_RATE_LIMITED',
-					error: preCheck.message,
-					retryAfterSeconds: preCheck.retryAfterSeconds,
-				})
-			}
-			if (preCheck.state === 'timeout') {
-				return buildRecoverableResult({
-					httpStatus: 504,
-					code: 'PROVIDER_TIMEOUT',
-					error: preCheck.message,
-				})
-			}
-			if (preCheck.state === 'unavailable') {
-				return buildRecoverableResult({
-					httpStatus: 503,
-					code: 'PROVIDER_UNAVAILABLE',
-					error: preCheck.message,
-				})
+
+			// Step 1b: Re-check project/escrow/user eligibility right before dispatching a paid
+			// funding call to narrow the TOCTOU window (an irreducible network window remains
+			// during provider dispatch until the contribution step).
+			const latestProject = await loadProject(projectId)
+			const postPreflightIneligibility = await validateDonationEligibility({
+				userId: input.userId,
+				projectId,
+				amount,
+				profileRole: latestProfileRole,
+				project: latestProject,
+				deps: {
+					evaluateCountryRisk,
+					authorizeKyc,
+					getEscrowBalance: escrowBalanceReader,
+				},
+			})
+			if (postPreflightIneligibility) {
+				return postPreflightIneligibility
 			}
 
 			// Step 2: Provider confirmed wallet is unfunded — attempt sponsored activation.
 			const fundResult = await fundProviderWallet(rawWalletAddress)
 			switch (fundResult.state) {
 				case 'funded':
-					return persistAndReturnReady('ACTIVATED', false)
+					return await persistAndReturnReady('ACTIVATED', false)
 				case 'already_funded':
-					return persistAndReturnReady('RECONCILED_ACTIVE', true)
+					return await persistAndReturnReady('RECONCILED_ACTIVE', true)
 				case 'pending_user_approval':
 					return buildRecoverableResult({
 						httpStatus: 503,
@@ -1323,7 +1423,7 @@ export async function activatePollarWalletForDonation(
 					// Ambiguous timeout: reconcile once with Pollar before reporting failure.
 					const postCheck = await checkProviderWalletState(rawWalletAddress)
 					if (postCheck.state === 'funded') {
-						return persistAndReturnReady('RECONCILED_ACTIVE', false)
+						return await persistAndReturnReady('RECONCILED_ACTIVE', false)
 					}
 					return buildRecoverableResult({
 						httpStatus: 504,
@@ -1341,7 +1441,11 @@ export async function activatePollarWalletForDonation(
 			})
 		} finally {
 			if (lockResult.status === 'acquired') {
-				await lockStore.release(rawWalletAddress, lockResult.token)
+				try {
+					await lockStore.release(rawWalletAddress, lockResult.token)
+				} catch (error) {
+					logger.warn('[Pollar] Failed to release activation lock', error)
+				}
 			}
 		}
 	}
@@ -1389,78 +1493,89 @@ function toNextResponse(result: DonationWalletActivationResult): NextResponse {
  */
 export function createPollarWalletActivatePostHandler(
 	options: CreatePollarWalletActivateHandlerOptions = {},
-) {
+): (req: NextRequest) => Promise<NextResponse> {
 	const isEnabled = options.isPollarEnabled ?? isPollarOnboardingEnabled
 	const getSession = options.getSession ?? getAuthenticatedSession
 
 	return async (req: NextRequest): Promise<NextResponse> => {
-		if (!isEnabled()) {
+		try {
+			if (!isEnabled()) {
+				return toNextResponse(
+					buildIneligibleResult({
+						httpStatus: 403,
+						code: 'POLLAR_ONBOARDING_DISABLED',
+						error: 'Pollar onboarding is disabled.',
+					}),
+				)
+			}
+
+			const session = await getSession()
+			if (!session?.user?.id) {
+				return toNextResponse({
+					httpStatus: 401,
+					body: {
+						success: false,
+						ready: false,
+						outcome: 'unauthenticated',
+						code: 'UNAUTHORIZED',
+						retryable: false,
+						error: 'Unauthorized: You must be signed in to activate a wallet for donation.',
+					},
+				})
+			}
+
+			let rawBody: unknown
+			try {
+				rawBody = await req.json()
+			} catch {
+				return toNextResponse({
+					httpStatus: 400,
+					body: {
+						success: false,
+						ready: false,
+						outcome: 'invalid_request',
+						code: 'INVALID_JSON',
+						retryable: false,
+						error: 'Invalid JSON request body.',
+					},
+				})
+			}
+
+			const parsed = donationWalletActivationRequestSchema.safeParse(rawBody)
+			if (!parsed.success) {
+				return toNextResponse({
+					httpStatus: 400,
+					body: {
+						success: false,
+						ready: false,
+						outcome: 'invalid_request',
+						code: 'INVALID_DONATION_INPUT',
+						retryable: false,
+						error: 'Invalid donation context. Provide a valid projectId and positive amount.',
+						details: parsed.error.flatten().fieldErrors,
+					},
+				})
+			}
+
+			const result = await activatePollarWalletForDonation(
+				{
+					userId: session.user.id,
+					projectId: parsed.data.projectId,
+					amount: parsed.data.amount,
+				},
+				options,
+			)
+
+			return toNextResponse(result)
+		} catch (error) {
+			logger.error('[Pollar] Unexpected error in wallet activation route handler', error)
 			return toNextResponse(
-				buildIneligibleResult({
-					httpStatus: 403,
-					code: 'POLLAR_ONBOARDING_DISABLED',
-					error: 'Pollar onboarding is disabled.',
+				buildRecoverableResult({
+					httpStatus: 500,
+					code: 'INTERNAL_ERROR',
+					error: 'Wallet activation failed unexpectedly. Please retry.',
 				}),
 			)
 		}
-
-		const session = await getSession()
-		if (!session?.user?.id) {
-			return toNextResponse({
-				httpStatus: 401,
-				body: {
-					success: false,
-					ready: false,
-					outcome: 'unauthenticated',
-					code: 'UNAUTHORIZED',
-					retryable: false,
-					error: 'Unauthorized: You must be signed in to activate a wallet for donation.',
-				},
-			})
-		}
-
-		let rawBody: unknown
-		try {
-			rawBody = await req.json()
-		} catch {
-			return toNextResponse({
-				httpStatus: 400,
-				body: {
-					success: false,
-					ready: false,
-					outcome: 'invalid_request',
-					code: 'INVALID_JSON',
-					retryable: false,
-					error: 'Invalid JSON request body.',
-				},
-			})
-		}
-
-		const parsed = donationWalletActivationRequestSchema.safeParse(rawBody)
-		if (!parsed.success) {
-			return toNextResponse({
-				httpStatus: 400,
-				body: {
-					success: false,
-					ready: false,
-					outcome: 'invalid_request',
-					code: 'INVALID_DONATION_INPUT',
-					retryable: false,
-					error: 'Invalid donation context. Provide a valid projectId and positive amount.',
-					details: parsed.error.flatten().fieldErrors,
-				},
-			})
-		}
-
-		const result = await activatePollarWalletForDonation(
-			{
-				userId: session.user.id,
-				projectId: parsed.data.projectId,
-				amount: parsed.data.amount,
-			},
-			options,
-		)
-
-		return toNextResponse(result)
 	}
 }
