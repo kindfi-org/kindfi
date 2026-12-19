@@ -9,7 +9,8 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { logger } from '@/lib/logger'
-import { getAuthenticatedSession } from '~/lib/auth/server-action-auth'
+import { RateLimiter } from '~/lib/auth/rate-limiter'
+import type { getAuthenticatedSession } from '~/lib/auth/server-action-auth'
 import { evaluateCountryRiskAuthorization } from '~/lib/compliance/authorization-service'
 import { authorizeFinancialAction } from '~/lib/kyc/authorization-service'
 import {
@@ -225,6 +226,7 @@ export type ActivationLockAcquireResult =
 
 export interface ActivationLockStore {
 	acquire: (key: string, ttlSeconds: number) => Promise<ActivationLockAcquireResult>
+	renew?: (key: string, token: string, ttlSeconds: number) => Promise<boolean>
 	release: (key: string, token: string) => Promise<void>
 }
 
@@ -244,6 +246,7 @@ export interface DonationWalletActivationDeps {
 		userId: string
 		walletAddress: string
 		activatedAt: string
+		staleActivatedAt?: string | null
 	}) => Promise<{ ok: true; activatedAt: string } | { ok: false; error: string }>
 	lockStore?: ActivationLockStore
 	inFlightActivations?: Map<string, Promise<DonationWalletActivationResult>>
@@ -254,6 +257,23 @@ export interface DonationWalletActivationDeps {
 export interface CreatePollarWalletActivateHandlerOptions extends DonationWalletActivationDeps {
 	isPollarEnabled?: () => boolean
 	getSession?: typeof getAuthenticatedSession
+}
+
+export interface ActivationRateLimiterLike {
+	increment: (
+		identifier: string,
+		action: string,
+	) => Promise<{
+		isBlocked: boolean
+		attemptsRemaining: number
+		error?: unknown
+	}>
+}
+
+export interface CreatePollarWalletActivateRouteOptions
+	extends CreatePollarWalletActivateHandlerOptions {
+	createRateLimiter?: () => ActivationRateLimiterLike
+	getBlockRemainingSeconds?: (identifier: string, pathname: string) => Promise<number | null>
 }
 
 interface PollarApiEnvelope<T = unknown> {
@@ -274,6 +294,14 @@ interface PollarFundContent {
 	requestId?: string
 }
 
+const RENEW_LOCK_LUA = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("expire", KEYS[1], tonumber(ARGV[2]))
+else
+  return 0
+end
+`
+
 const RELEASE_LOCK_LUA = `
 if redis.call("get", KEYS[1]) == ARGV[1] then
   return redis.call("del", KEYS[1])
@@ -281,6 +309,14 @@ else
   return 0
 end
 `
+
+// Mirrors the shared `moderate` preset (10 req/min, 30 min block).
+export const ACTIVATION_ROUTE_RATE_LIMIT = {
+	configId: 'moderate',
+	maxAttempts: 10,
+	windowSecs: 60,
+	blockSecs: 1800,
+} as const
 
 let cachedRedisClient: Redis | null | undefined
 
@@ -325,6 +361,25 @@ export const createRedisActivationLockStore = (
 		} catch (error) {
 			logger.warn('[Pollar] Activation lock acquire failed — falling back to reconciliation', error)
 			return { status: 'unavailable' }
+		}
+	},
+
+	async renew(key: string, token: string, ttlSeconds: number): Promise<boolean> {
+		const client = getClient()
+		if (!client) {
+			return false
+		}
+
+		try {
+			const result = await client.eval(
+				RENEW_LOCK_LUA,
+				[`${ACTIVATION_LOCK_KEY_PREFIX}${key}`],
+				[token, String(ttlSeconds)],
+			)
+			return Number(result) === 1
+		} catch (error) {
+			logger.warn('[Pollar] Activation lock renew failed', error)
+			return false
 		}
 	},
 
@@ -813,8 +868,9 @@ async function defaultRecordActivationCompleted(params: {
 	userId: string
 	walletAddress: string
 	activatedAt: string
+	staleActivatedAt?: string | null
 }): Promise<{ ok: true; activatedAt: string } | { ok: false; error: string }> {
-	const { data, error } = await supabaseServiceRole
+	const baseUpdate = supabaseServiceRole
 		.from('profiles')
 		.update({
 			pollar_wallet_activated_at: params.activatedAt,
@@ -822,9 +878,12 @@ async function defaultRecordActivationCompleted(params: {
 		})
 		.eq('id', params.userId)
 		.eq('pollar_wallet_address', params.walletAddress)
-		.is('pollar_wallet_activated_at', null)
-		.select('pollar_wallet_activated_at')
-		.maybeSingle()
+
+	const conditionalUpdate = params.staleActivatedAt
+		? baseUpdate.eq('pollar_wallet_activated_at', params.staleActivatedAt)
+		: baseUpdate.is('pollar_wallet_activated_at', null)
+
+	const { data, error } = await conditionalUpdate.select('pollar_wallet_activated_at').maybeSingle()
 
 	if (error) {
 		logger.error('[Pollar] Failed to persist pollar_wallet_activated_at', {
@@ -851,7 +910,8 @@ async function defaultRecordActivationCompleted(params: {
 
 	if (
 		existing?.pollar_wallet_address === params.walletAddress &&
-		existing.pollar_wallet_activated_at
+		existing.pollar_wallet_activated_at &&
+		(!params.staleActivatedAt || existing.pollar_wallet_activated_at !== params.staleActivatedAt)
 	) {
 		return { ok: true, activatedAt: existing.pollar_wallet_activated_at }
 	}
@@ -1216,6 +1276,8 @@ export async function activatePollarWalletForDonation(
 		}
 	}
 
+	let observedStaleActivatedAt: string | null = null
+
 	// Verify recorded activation timestamps against the read-only provider balance before returning
 	// ready (zero paid calls when funded; heals stale timestamps from legacy bridge/relink flows).
 	if (profile?.pollarWalletActivatedAt) {
@@ -1232,6 +1294,7 @@ export async function activatePollarWalletForDonation(
 			if (recordedCheck.state !== 'unfunded') {
 				return mapBalanceCheckFailureToResult(recordedCheck)
 			}
+			observedStaleActivatedAt = profile.pollarWalletActivatedAt
 		} catch (error) {
 			logger.error('[Pollar] Failed to verify recorded wallet activation state', error)
 			return buildRecoverableResult({
@@ -1242,7 +1305,10 @@ export async function activatePollarWalletForDonation(
 		}
 	}
 
-	const singleFlightKey = `${input.userId}:${rawWalletAddress}`
+	// Scope in-flight result coalescing to identical donation contexts so one project's
+	// preflight eligibility denial never leaks into a concurrent request for another project.
+	// Cross-project requests for the same wallet still serialize cleanly via the wallet lock.
+	const singleFlightKey = `${input.userId}:${rawWalletAddress}:${projectId}:${amount}`
 	const existingInFlight = inFlightActivations.get(singleFlightKey)
 	if (existingInFlight) {
 		return existingInFlight
@@ -1253,7 +1319,7 @@ export async function activatePollarWalletForDonation(
 		try {
 			lockResult = await lockStore.acquire(rawWalletAddress, lockTtlSeconds)
 		} catch (error) {
-			logger.warn('[Pollar] Activation lock store failed on acquire; continuing best-effort', error)
+			logger.warn('[Pollar] Activation lock store failed on acquire; continuing read-only', error)
 			lockResult = { status: 'unavailable' }
 		}
 
@@ -1289,6 +1355,7 @@ export async function activatePollarWalletForDonation(
 		try {
 			let confirmedUnfunded = false
 			let latestProfileRole = profile?.role ?? null
+			let staleActivatedAtToReplace: string | null = observedStaleActivatedAt
 
 			// Re-check persisted profile and wallet identity inside the distributed lock to close TOCTOU races.
 			if (lockResult.status === 'acquired') {
@@ -1318,6 +1385,7 @@ export async function activatePollarWalletForDonation(
 						return mapBalanceCheckFailureToResult(lockedCheck)
 					}
 					confirmedUnfunded = true
+					staleActivatedAtToReplace = latestProfile.pollarWalletActivatedAt
 				}
 			}
 
@@ -1330,6 +1398,7 @@ export async function activatePollarWalletForDonation(
 					userId: input.userId,
 					walletAddress: rawWalletAddress,
 					activatedAt: timestamp,
+					staleActivatedAt: staleActivatedAtToReplace,
 				})
 				if (!persisted.ok) {
 					return buildRecoverableResult({
@@ -1378,7 +1447,46 @@ export async function activatePollarWalletForDonation(
 				return postPreflightIneligibility
 			}
 
-			// Step 2: Provider confirmed wallet is unfunded — attempt sponsored activation.
+			// Step 1c: Re-check linked wallet address immediately before paid dispatch so a relink
+			// during preflight/eligibility never sends sponsored funding for the stale address.
+			const preDispatchProfile = await loadProfile(input.userId)
+			if (preDispatchProfile?.pollarWalletAddress?.trim() !== rawWalletAddress) {
+				return buildRecoverableResult({
+					httpStatus: 503,
+					code: 'WALLET_CHANGED',
+					error: 'Your linked Pollar wallet changed during activation. Please retry.',
+				})
+			}
+
+			// Step 1d: Require an active owned lock lease right before paid dispatch so neither a
+			// Redis outage nor an expired lease can dispatch overlapping funding calls across instances.
+			if (lockResult.status !== 'acquired') {
+				return buildRecoverableResult({
+					httpStatus: 503,
+					code: 'PROVIDER_UNAVAILABLE',
+					error: 'Activation coordination is temporarily unavailable. Please retry.',
+					retryAfterSeconds: 2,
+				})
+			}
+
+			if (lockStore.renew) {
+				let leaseValid = false
+				try {
+					leaseValid = await lockStore.renew(rawWalletAddress, lockResult.token, lockTtlSeconds)
+				} catch (error) {
+					logger.warn('[Pollar] Activation lock renewal failed before paid dispatch', error)
+				}
+				if (!leaseValid) {
+					return buildRecoverableResult({
+						httpStatus: 503,
+						code: 'ACTIVATION_IN_PROGRESS',
+						error: 'Wallet activation lease expired before funding. Please retry.',
+						retryAfterSeconds: 2,
+					})
+				}
+			}
+
+			// Step 2: Provider confirmed wallet is unfunded and lease is owned — attempt sponsored activation.
 			const fundResult = await fundProviderWallet(rawWalletAddress)
 			switch (fundResult.state) {
 				case 'funded':
@@ -1491,11 +1599,16 @@ function toNextResponse(result: DonationWalletActivationResult): NextResponse {
  *   ineligible donation (`403`/`404`/`422`), missing embedded wallet (`409`),
  *   and recoverable provider/lock failures (`429`/`503`/`504`).
  */
+async function defaultGetAuthenticatedSession(): ReturnType<typeof getAuthenticatedSession> {
+	const { getAuthenticatedSession } = await import('~/lib/auth/server-action-auth')
+	return getAuthenticatedSession()
+}
+
 export function createPollarWalletActivatePostHandler(
 	options: CreatePollarWalletActivateHandlerOptions = {},
 ): (req: NextRequest) => Promise<NextResponse> {
 	const isEnabled = options.isPollarEnabled ?? isPollarOnboardingEnabled
-	const getSession = options.getSession ?? getAuthenticatedSession
+	const getSession = options.getSession ?? defaultGetAuthenticatedSession
 
 	return async (req: NextRequest): Promise<NextResponse> => {
 		try {
@@ -1575,6 +1688,115 @@ export function createPollarWalletActivatePostHandler(
 					code: 'INTERNAL_ERROR',
 					error: 'Wallet activation failed unexpectedly. Please retry.',
 				}),
+			)
+		}
+	}
+}
+
+async function defaultGetBlockRemainingSeconds(
+	identifier: string,
+	pathname: string,
+): Promise<number | null> {
+	const client = getRedisClient()
+	if (!client) {
+		return null
+	}
+
+	try {
+		const blockKey = `rate_limit_block:${pathname}:${ACTIVATION_ROUTE_RATE_LIMIT.configId}:${identifier}`
+		const ttl = await client.ttl(blockKey)
+		return typeof ttl === 'number' ? ttl : null
+	} catch (error) {
+		logger.warn('[RateLimit] Failed to read remaining block TTL for Pollar activation:', error)
+		return null
+	}
+}
+
+/**
+ * Full Next.js POST route handler factory for `POST /api/pollar/wallets/activate`,
+ * including typed `429` rate-limit responses with remaining block TTL, fail-open
+ * Redis isolation, and dependency injection for tests without process-wide module mocks.
+ */
+export function createPollarWalletActivateRouteHandler(
+	options: CreatePollarWalletActivateRouteOptions = {},
+): (req: NextRequest) => Promise<NextResponse> {
+	const activateHandler = createPollarWalletActivatePostHandler(options)
+	const getSession = options.getSession ?? defaultGetAuthenticatedSession
+	const createRateLimiter =
+		options.createRateLimiter ?? (() => new RateLimiter(ACTIVATION_ROUTE_RATE_LIMIT))
+	const getBlockRemainingSeconds =
+		options.getBlockRemainingSeconds ?? defaultGetBlockRemainingSeconds
+
+	return async (req: NextRequest): Promise<NextResponse> => {
+		const limiter = createRateLimiter()
+
+		let attemptsRemaining: number | undefined
+		try {
+			const session = await getSession()
+			const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+			const id = session?.user?.id || forwarded || 'anonymous'
+			const rateLimitResult = await limiter.increment(id, req.nextUrl.pathname)
+
+			if (rateLimitResult.isBlocked) {
+				const remainingTtl = await getBlockRemainingSeconds(id, req.nextUrl.pathname)
+				// Redis returns -2 when the block key expired right before the TTL lookup:
+				// do not report a fresh full-duration block for an already-expired key.
+				if (remainingTtl !== -2) {
+					const retryAfterSeconds =
+						typeof remainingTtl === 'number' && remainingTtl > 0
+							? Math.ceil(remainingTtl)
+							: ACTIVATION_ROUTE_RATE_LIMIT.blockSecs
+
+					return NextResponse.json(
+						{
+							success: false,
+							ready: false,
+							outcome: 'recoverable_failure',
+							code: 'RATE_LIMITED',
+							retryable: true,
+							retryAfterSeconds,
+							error: 'Too many requests. Please try again later.',
+						},
+						{
+							status: 429,
+							headers: {
+								'Cache-Control': 'no-store',
+								'Retry-After': retryAfterSeconds.toString(),
+							},
+						},
+					)
+				}
+			} else if (!rateLimitResult.error && typeof rateLimitResult.attemptsRemaining === 'number') {
+				attemptsRemaining = rateLimitResult.attemptsRemaining
+			}
+		} catch (error) {
+			logger.warn(
+				'[RateLimit] Redis unavailable for Pollar wallet activation, failing open:',
+				error,
+			)
+		}
+
+		try {
+			const response = await activateHandler(req)
+			if (attemptsRemaining !== undefined) {
+				response.headers.set('X-RateLimit-Remaining', String(attemptsRemaining))
+			}
+			return response
+		} catch (error) {
+			logger.error('[Pollar] Unhandled error in POST /api/pollar/wallets/activate:', error)
+			return NextResponse.json(
+				{
+					success: false,
+					ready: false,
+					outcome: 'recoverable_failure',
+					code: 'INTERNAL_ERROR',
+					retryable: true,
+					error: 'Wallet activation failed unexpectedly. Please retry.',
+				},
+				{
+					status: 500,
+					headers: { 'Cache-Control': 'no-store' },
+				},
 			)
 		}
 	}
