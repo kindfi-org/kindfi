@@ -48,6 +48,7 @@ interface WalletContextValue {
 	isConnected: boolean
 	isInitialized: boolean
 	connect: () => Promise<void>
+	getAddress: () => Promise<string>
 	disconnect: () => void
 	signTransaction: (unsignedXdr: string, signerAddress?: string) => Promise<string>
 }
@@ -260,6 +261,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 			await StellarWalletsKit.refreshSupportedWallets()
 
 			const { address: newAddress } = await StellarWalletsKit.authModal()
+			if (!newAddress) throw new Error('Wallet connection cancelled')
 			if (newAddress) {
 				// @smart-account-integration-point — Trustless Work requires G-address signing
 				if (!isClassicAccountAddress(newAddress)) {
@@ -279,6 +281,16 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 			}
 			throw error
 		}
+	}
+
+	const getAddress = async (): Promise<string> => {
+		const { StellarWalletsKit } = swkRef.current ?? {}
+		if (!isInitialized || !StellarWalletsKit) throw new Error('Wallet kit not initialized')
+		const { address: activeAddress } = await StellarWalletsKit.getAddress()
+		if (!isClassicAccountAddress(activeAddress)) {
+			throw new Error('Connect a classic Stellar wallet to continue.')
+		}
+		return activeAddress
 	}
 
 	const disconnect = () => {
@@ -356,6 +368,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 		isConnected: Boolean(address),
 		isInitialized,
 		connect,
+		getAddress,
 		disconnect,
 		signTransaction,
 	}

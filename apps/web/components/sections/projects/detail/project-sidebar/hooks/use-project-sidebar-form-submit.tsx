@@ -2,14 +2,21 @@
 
 import type { EscrowType } from '@trustless-work/escrow'
 import { CircleAlert, CircleCheck } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 import { useEscrow } from '~/hooks/contexts/use-escrow.context'
-import { useTrustlessSigner } from '~/hooks/escrow/use-trustless-signer'
+import { useDonationSigner } from '~/hooks/escrow/use-donation-signer'
 import { useAuth } from '~/hooks/use-auth'
 import { useKycRequiredGate } from '~/hooks/use-kyc-required-gate'
+import {
+	DonationAttempt,
+	DonationCheckoutError,
+	DonationNotSubmittedError,
+	type DonationWalletChoice,
+	prepareDonationCheckout,
+} from '~/lib/donations/donation-checkout'
 import { zodResolver } from '~/lib/form/zod-resolver'
 import { trackOnboardingPath } from '~/lib/pollar/analytics'
 import {
@@ -44,9 +51,11 @@ export function useProjectSidebarFormSubmit({
 	resolveEscrowTypeForFunding,
 }: UseProjectSidebarFormSubmitParams) {
 	const { sendTransaction } = useEscrow()
-	const { ensureTrustlessSigner, signAndSubmitTrustlessTransaction, isPollarSigner } =
-		useTrustlessSigner()
 	const { user } = useAuth()
+	const [walletChoice, setWalletChoice] = useState<DonationWalletChoice>('external')
+	const { prepareDonationSigner, embeddedAvailable } = useDonationSigner(user?.id, walletChoice)
+	const attempt = useRef(new DonationAttempt())
+	const [needsReview, setNeedsReview] = useState(false)
 	const kycGate = useKycRequiredGate(user?.id ?? '')
 
 	const hasEscrow = Boolean(project.escrowContractAddress)
@@ -62,6 +71,7 @@ export function useProjectSidebarFormSubmit({
 	})
 
 	const onSubmit = async (data: FormValues) => {
+		if (attempt.current.busy || attempt.current.needsReview) return
 		if (!user?.id) {
 			toast.error('Sign in to donate', {
 				description: 'Create an account or sign in to support this project.',
@@ -98,20 +108,24 @@ export function useProjectSidebarFormSubmit({
 			return
 		}
 
+		if (!attempt.current.begin()) return
+		let failed = false
 		try {
-			const allowed = await kycGate.preflight('donate', { amount: data.investmentAmount })
-			if (!allowed) return
-
-			const signer = await ensureTrustlessSigner()
-			if (data.investmentAmount > 1_000_000) {
-				toast.error('Amount too large', {
-					description: 'Please enter an amount less than $1,000,000',
-					icon: <CircleAlert className="text-destructive" />,
-				})
-				return
-			}
-
-			const { escrowType, apiVersion } = await resolveEscrowTypeForFunding()
+			const checkout = await prepareDonationCheckout({
+				amount: data.investmentAmount,
+				minimum: project.minInvestment,
+				preflight: () => kycGate.preflight('donate', { amount: data.investmentAmount }),
+				resolveEscrow: resolveEscrowTypeForFunding,
+				prepareSigner: () =>
+					prepareDonationSigner({ projectId: project.id, amount: data.investmentAmount }, () => {
+						attempt.current.submissionStarted = true
+					}),
+			})
+			if (!checkout) return
+			const { escrowType, apiVersion } = checkout.escrow
+			const donationSigner = checkout.signer
+			const signer = donationSigner.address
+			await donationSigner.assertSigner()
 
 			const fundResponse = await fundEscrowViaTrustlessProxy(
 				{
@@ -129,8 +143,13 @@ export function useProjectSidebarFormSubmit({
 
 			const sendResult = await submitTrustlessEscrowXdr(
 				fundResponse.unsignedTransaction,
-				signAndSubmitTrustlessTransaction,
-				sendTransaction,
+				donationSigner.signAndSubmit,
+				async (signedXdr) => {
+					await donationSigner.assertSigner()
+					attempt.current.submissionStarted = true
+					return sendTransaction(signedXdr)
+				},
+				signer,
 			)
 
 			const txHash =
@@ -173,7 +192,10 @@ export function useProjectSidebarFormSubmit({
 			}
 
 			if (contributionSynced) {
-				trackOnboardingPath(isPollarSigner ? 'pollar' : 'legacy_passkey', 'donation_completed')
+				trackOnboardingPath(
+					walletChoice === 'embedded' ? 'pollar' : 'legacy_passkey',
+					'donation_completed',
+				)
 				toast.success('Thank you for your support!', {
 					description: `You've donated ${formattedAmount}`,
 					icon: <CircleCheck className="text-primary" />,
@@ -186,8 +208,13 @@ export function useProjectSidebarFormSubmit({
 				})
 			}
 
-			fetchEscrowBalance()
+			void fetchEscrowBalance().catch((error) =>
+				logger.error('Unable to refresh donation balance:', error),
+			)
 		} catch (error) {
+			failed = true
+			if (error instanceof DonationNotSubmittedError) attempt.current.submissionStarted = false
+			if (attempt.current.submissionStarted) setNeedsReview(true)
 			logger.error('Fund escrow error:', error)
 
 			let errorMessage = ''
@@ -251,16 +278,22 @@ export function useProjectSidebarFormSubmit({
 			) {
 				userFriendlyMessage =
 					'This escrow is still syncing with Trustless Work. Refresh in a minute and try again, or contact support if donations keep failing.'
+			} else if (error instanceof DonationCheckoutError) {
+				userFriendlyMessage = error.message
 			} else if (apiErrorMessage) {
 				userFriendlyMessage = apiErrorMessage
 			}
 
 			toast.error('Donation failed', {
-				description: userFriendlyMessage,
+				description: attempt.current.submissionStarted
+					? `${userFriendlyMessage} Check your wallet activity before making another donation; submission may have reached the network.`
+					: userFriendlyMessage,
 				icon: <CircleAlert className="text-destructive" />,
 			})
+		} finally {
+			attempt.current.finish(failed)
 		}
 	}
 
-	return { form, onSubmit, kycGate }
+	return { form, onSubmit, kycGate, walletChoice, setWalletChoice, embeddedAvailable, needsReview }
 }

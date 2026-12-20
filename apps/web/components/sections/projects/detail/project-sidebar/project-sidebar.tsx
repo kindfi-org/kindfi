@@ -24,6 +24,10 @@ export function ProjectSidebar({ project, projectSlug }: ProjectSidebarProps) {
 	const reducedMotion = useReducedMotion()
 	const {
 		form,
+		walletChoice,
+		setWalletChoice,
+		embeddedAvailable,
+		needsReview,
 		hasEscrow,
 		isCampaignComplete,
 		isAcceptingDonations,
@@ -128,6 +132,10 @@ export function ProjectSidebar({ project, projectSlug }: ProjectSidebarProps) {
 					isAuthenticated={isAuthenticated}
 					signInHref={signInHref}
 					form={form}
+					walletChoice={walletChoice}
+					onWalletChoiceChange={setWalletChoice}
+					embeddedAvailable={embeddedAvailable}
+					needsReview={needsReview}
 					onSubmit={onSubmit}
 				/>
 
@@ -152,7 +160,7 @@ export function ProjectSidebar({ project, projectSlug }: ProjectSidebarProps) {
 					shareDescription={project.description ?? undefined}
 				/>
 
-				{isAuthenticated ? (
+				{isAuthenticated && walletChoice === 'external' ? (
 					<WalletStatusPanel
 						isMounted={isMounted}
 						isConnected={isConnected}
