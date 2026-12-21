@@ -4,7 +4,7 @@ import { CircleAlert } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
-import { useTrustlessSigner } from '~/hooks/escrow/use-trustless-signer'
+import { useWallet } from '~/hooks/contexts/use-stellar-wallet.context'
 import { useAuth } from '~/hooks/use-auth'
 import { getProjectPageUrl } from '~/lib/seo/project-metadata'
 import type { ProjectDetail } from '~/lib/types/project/project-detail.types'
@@ -15,7 +15,7 @@ export function useProjectSidebar(project: ProjectDetail, projectSlug: string) {
 	const [isFollowing, setIsFollowing] = useState(false)
 	const [isMounted, setIsMounted] = useState(false)
 
-	const { address, walletName, isConnected, connect, disconnect } = useTrustlessSigner()
+	const { address, walletName, isConnected, connect, disconnect } = useWallet()
 	const { user } = useAuth()
 
 	useEffect(() => setIsMounted(true), [])
@@ -37,13 +37,14 @@ export function useProjectSidebar(project: ProjectDetail, projectSlug: string) {
 		resolveEscrowTypeForFunding,
 	} = useProjectSidebarEscrowState(project)
 
-	const { form, onSubmit, kycGate } = useProjectSidebarFormSubmit({
-		project,
-		isGoalReached,
-		escrowData,
-		fetchEscrowBalance,
-		resolveEscrowTypeForFunding,
-	})
+	const { form, onSubmit, kycGate, walletChoice, setWalletChoice, embeddedAvailable, needsReview } =
+		useProjectSidebarFormSubmit({
+			project,
+			isGoalReached,
+			escrowData,
+			fetchEscrowBalance,
+			resolveEscrowTypeForFunding,
+		})
 
 	useEffect(() => {
 		if (!user?.id || !project.kindlerId) {
@@ -127,6 +128,10 @@ export function useProjectSidebar(project: ProjectDetail, projectSlug: string) {
 
 	return {
 		form,
+		walletChoice,
+		setWalletChoice,
+		embeddedAvailable,
+		needsReview,
 		hasEscrow,
 		isCampaignComplete,
 		isAcceptingDonations,
