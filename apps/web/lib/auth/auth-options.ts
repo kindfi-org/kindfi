@@ -39,13 +39,11 @@ export const nextAuthOption: NextAuthOptions = {
 				}
 
 				// Pollar wallet in session
-				if (
-					account?.provider === 'pollar' &&
-					(userData as User & { wallet?: { address: string } }).wallet
-				) {
-					token.wallet = (
-						userData as User & { wallet: { address: string; provider: string } }
-					).wallet
+				if (account?.provider === 'pollar') {
+					const pollarWallet = (userData as User & { wallet?: { address: string } }).wallet
+					if (pollarWallet) {
+						token.wallet = pollarWallet
+					}
 				}
 			}
 

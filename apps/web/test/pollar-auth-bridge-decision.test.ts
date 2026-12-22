@@ -55,6 +55,39 @@ describe('decidePollarBridge', () => {
 		).toEqual({ type: 'wait' })
 	})
 
+	test('bridges a first walletless login when Pollar reports provisioning NONE', () => {
+		expect(
+			decidePollarBridge({
+				...readyLogin(),
+				walletAddress: null,
+				walletProvisioning: 'NONE',
+			}),
+		).toEqual({ type: 'bridge' })
+	})
+
+	test('bridges a returning walletless login exactly once', () => {
+		const returningLogin = {
+			...readyLogin(),
+			walletAddress: null,
+			walletProvisioning: 'NONE' as const,
+		}
+		expect(decidePollarBridge(returningLogin)).toEqual({ type: 'bridge' })
+		expect(
+			decidePollarBridge({ ...returningLogin, bridgedPollarUserId: 'pollar-user' }),
+		).toEqual({ type: 'skip' })
+	})
+
+	test('links a walletless Pollar identity to an existing legacy account', () => {
+		expect(
+			decidePollarBridge({
+				...readyLogin(),
+				walletAddress: null,
+				walletProvisioning: 'NONE',
+				explicitLinkUserId: 'legacy-user',
+			}),
+		).toEqual({ type: 'bridge', linkToExistingUserId: 'legacy-user' })
+	})
+
 	test('fails once when wallet provisioning has already failed', () => {
 		expect(
 			decidePollarBridge({

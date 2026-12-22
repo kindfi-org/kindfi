@@ -149,7 +149,6 @@ export const usePollarAuthBridge = () => {
 				const signInResult = await signIn('pollar', {
 					redirect: false,
 					pollarSessionJson: JSON.stringify(sessionProof),
-					linkToExistingUserId: options?.linkToExistingUserId ?? '',
 				})
 
 				if (signInResult?.error) {

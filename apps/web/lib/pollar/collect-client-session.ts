@@ -32,9 +32,6 @@ export const collectPollarClientSessionProof = (client: PollarClient): PollarCli
 	}
 
 	const walletAddress = session.wallet?.address ?? null
-	if (!walletAddress) {
-		throw new Error('Pollar session does not include a wallet address')
-	}
 
 	const profile = client.getUserProfile()
 	const pollarUserId = session.userId ?? session.user.id ?? ''
