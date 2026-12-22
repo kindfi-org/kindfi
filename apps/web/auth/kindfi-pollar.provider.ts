@@ -1,29 +1,11 @@
 import { db, eq, profiles } from '@packages/drizzle'
 import type { User } from 'next-auth'
 import CredentialsProvider, { type CredentialInput } from 'next-auth/providers/credentials'
-import { z } from 'zod'
-import { linkPollarUserToKindFi } from '~/lib/pollar/bridge/link-pollar-user'
+import { pollarClientSessionProofSchema } from '~/lib/pollar/bridge/pollar-client-session.schema'
 import { verifyPollarAccessToken } from '~/lib/pollar/bridge/verify-pollar-token'
-
-const pollarSessionSchema = z.object({
-	accessToken: z.string().min(1),
-	pollarUserId: z.string().min(1),
-	walletAddress: z.string().min(1),
-	email: z.string().email().nullable(),
-	authProvider: z.string().nullable(),
-	network: z.string().min(1),
-	profile: z
-		.object({
-			firstName: z.string().nullable().optional(),
-			lastName: z.string().nullable().optional(),
-			avatar: z.string().nullable().optional(),
-		})
-		.optional(),
-})
 
 export interface KindfiPollarCredentials {
 	pollarSessionJson: string
-	linkToExistingUserId?: string
 }
 
 export const kindfiPollarProvider = CredentialsProvider({
@@ -31,7 +13,6 @@ export const kindfiPollarProvider = CredentialsProvider({
 	name: 'Pollar',
 	credentials: {
 		pollarSessionJson: { label: 'Pollar Session', type: 'text' },
-		linkToExistingUserId: { label: 'Link To User ID', type: 'text' },
 	} as Record<keyof KindfiPollarCredentials, CredentialInput>,
 	async authorize(credentialsArg, _req): Promise<User | null> {
 		const credentials = credentialsArg as KindfiPollarCredentials | undefined
@@ -40,11 +21,10 @@ export const kindfiPollarProvider = CredentialsProvider({
 		}
 
 		try {
-			const parsed = pollarSessionSchema.parse(JSON.parse(credentials.pollarSessionJson))
+			const parsed = pollarClientSessionProofSchema.parse(
+				JSON.parse(credentials.pollarSessionJson),
+			)
 			const verified = await verifyPollarAccessToken(parsed)
-			const linked = await linkPollarUserToKindFi(verified, {
-				linkToExistingUserId: credentials.linkToExistingUserId || undefined,
-			})
 
 			const profileData = await db
 				.select({
@@ -54,25 +34,30 @@ export const kindfiPollarProvider = CredentialsProvider({
 					imageUrl: profiles.imageUrl,
 					role: profiles.role,
 					onboardingProvider: profiles.onboardingProvider,
+					pollarUserId: profiles.pollarUserId,
+					pollarWalletAddress: profiles.pollarWalletAddress,
+					email: profiles.email,
 				})
 				.from(profiles)
-				.where(eq(profiles.id, linked.userId))
+				.where(eq(profiles.pollarUserId, verified.pollarUserId))
 				.limit(1)
 
 			const userData = profileData[0]
 			if (!userData) {
-				throw new Error('Profile not found after Pollar link')
+				throw new Error('Pollar identity is not linked to a KindFi profile')
+			}
+			if (userData.pollarUserId !== verified.pollarUserId) {
+				throw new Error('Pollar identity is not linked to this profile')
 			}
 
 			return {
-				id: linked.userId,
-				email: linked.email,
-				name: userData.displayName || linked.email,
+				id: userData.id,
+				email: verified.email,
+				name: userData.displayName || verified.email,
 				image: userData.imageUrl || null,
-				wallet: {
-					address: linked.walletAddress,
-					provider: 'pollar',
-				},
+				...(userData.pollarWalletAddress
+					? { wallet: { address: userData.pollarWalletAddress, provider: 'pollar' } }
+					: {}),
 				userData: {
 					role: userData.role,
 					display_name: userData.displayName || undefined,

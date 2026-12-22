@@ -8,7 +8,7 @@ const POLLAR_API_DEFAULT = 'https://api.pollar.xyz'
 export interface PollarClientSessionProof {
 	accessToken: string
 	pollarUserId: string
-	walletAddress: string
+	walletAddress: string | null
 	email: string | null
 	authProvider: string | null
 	network: string
@@ -22,7 +22,7 @@ export interface PollarClientSessionProof {
 export interface PollarVerifiedSession {
 	pollarUserId: string
 	email: string | null
-	walletAddress: string
+	walletAddress: string | null
 	authProvider: string | null
 	network: string
 	expiresAt: string | null
@@ -64,6 +64,11 @@ interface PollarAccessTokenPayload {
 	applicationId?: string
 	type?: string
 	exp: number
+	email?: string
+	network?: string
+	wallet?: PollarVerifiedTokenContent['wallet']
+	profile?: PollarVerifiedTokenContent['profile']
+	authProvider?: string | null
 }
 
 const getPollarServerConfig = () => {
@@ -167,33 +172,6 @@ const verifyPollarJwtWithSecret = (accessToken: string): PollarAccessTokenPayloa
 	}
 }
 
-/**
- * Fallback when Server API verify is unavailable and HS256 with POLLAR_SECRET_KEY fails.
- * The browser only sends this proof after the SDK session is `verified` (DPoP + resume).
- */
-const verifyPollarJwtClaims = (accessToken: string): PollarAccessTokenPayload => {
-	const decoded = jwt.decode(accessToken, { complete: true })
-	if (!decoded || typeof decoded === 'string') {
-		throw new Error('Pollar access token is malformed')
-	}
-
-	const payload = decoded.payload as PollarAccessTokenPayload
-	if (!payload.sub) {
-		throw new Error('Pollar token is missing subject')
-	}
-
-	if (payload.type && payload.type !== 'sdk') {
-		throw new Error('Invalid Pollar token type')
-	}
-
-	const now = Math.floor(Date.now() / 1000)
-	if (!payload.exp || payload.exp <= now) {
-		throw new Error('Pollar session has expired. Please sign in again.')
-	}
-
-	return payload
-}
-
 const resolveVerifiedTokenContent = async (
 	accessToken: string,
 ): Promise<PollarVerifiedTokenContent> => {
@@ -208,15 +186,14 @@ const resolveVerifiedTokenContent = async (
 			userId: fromSecret.sub,
 			applicationId: fromSecret.applicationId,
 			expiresAt: fromSecret.exp,
+			network: fromSecret.network,
+			wallet: fromSecret.wallet,
+			profile: fromSecret.profile ?? (fromSecret.email ? { mail: fromSecret.email } : undefined),
+			authProvider: fromSecret.authProvider,
 		}
 	}
 
-	const claims = verifyPollarJwtClaims(accessToken)
-	return {
-		userId: claims.sub,
-		applicationId: claims.applicationId,
-		expiresAt: claims.exp,
-	}
+	throw new Error('Pollar access token could not be verified')
 }
 
 const normalizeExpiresAt = (expiresAt: string | number | undefined): string | null => {
@@ -233,6 +210,26 @@ const normalizeExpiresAt = (expiresAt: string | number | undefined): string | nu
 	return Number.isNaN(parsed) ? null : new Date(parsed).toISOString()
 }
 
+export const resolveVerifiedPollarWalletAddress = (
+	verifiedAddress: string | undefined,
+	proofAddress: string | null,
+): string | null => {
+	const walletAddress = verifiedAddress ?? null
+	if (walletAddress && !isExternalStellarWalletAddress(walletAddress)) {
+		throw new Error('Pollar session does not include a valid G-address wallet')
+	}
+
+	if (
+		proofAddress &&
+		walletAddress &&
+		proofAddress !== walletAddress
+	) {
+		throw new Error('Pollar wallet address mismatch')
+	}
+
+	return walletAddress
+}
+
 /**
  * Verifies a Pollar SDK session:
  * - Prefer POST /v1/tokens/verify when available
@@ -247,37 +244,32 @@ export const verifyPollarAccessToken = async (
 		throw new Error('Pollar user id mismatch')
 	}
 
-	const walletAddress = verified.wallet?.address ?? proof.walletAddress
-	if (!walletAddress || !isExternalStellarWalletAddress(walletAddress)) {
-		throw new Error('Pollar session does not include a valid G-address wallet')
-	}
+	const walletAddress = resolveVerifiedPollarWalletAddress(
+		verified.wallet?.address,
+		proof.walletAddress,
+	)
 
-	if (
-		proof.walletAddress &&
-		proof.walletAddress !== walletAddress &&
-		isExternalStellarWalletAddress(proof.walletAddress)
-	) {
-		throw new Error('Pollar wallet address mismatch')
-	}
-
-	const email =
-		verified.profile?.mail?.trim().toLowerCase() || proof.email?.trim().toLowerCase() || null
+	const email = verified.profile?.mail?.trim().toLowerCase() || null
 
 	if (!email) {
-		throw new Error('Pollar account must include an email to link with KindFi')
+		throw new Error('Verified Pollar account must include an email to link with KindFi')
+	}
+
+	if (proof.email && proof.email.trim().toLowerCase() !== email) {
+		throw new Error('Pollar email does not match the verified account')
 	}
 
 	return {
 		pollarUserId: verified.userId,
 		email,
 		walletAddress,
-		authProvider: verified.authProvider ?? proof.authProvider,
+		authProvider: verified.authProvider ?? null,
 		network: verified.network ?? verified.wallet?.network ?? proof.network ?? 'testnet',
 		expiresAt: normalizeExpiresAt(verified.expiresAt),
 		profile: {
-			firstName: verified.profile?.first_name ?? proof.profile?.firstName ?? null,
-			lastName: verified.profile?.last_name ?? proof.profile?.lastName ?? null,
-			avatar: verified.profile?.avatar ?? proof.profile?.avatar ?? null,
+			firstName: verified.profile?.first_name ?? null,
+			lastName: verified.profile?.last_name ?? null,
+			avatar: verified.profile?.avatar ?? null,
 		},
 	}
 }

@@ -40,6 +40,9 @@ export const decidePollarBridge = (input: PollarBridgeDecisionInput): PollarBrid
 			return { type: 'skip' }
 		}
 		if (!input.walletAddress) {
+			if (input.walletProvisioning === 'NONE') {
+				return { type: 'bridge', linkToExistingUserId: input.explicitLinkUserId }
+			}
 			return input.walletProvisioning === 'FAILED' ? { type: 'fail' } : { type: 'wait' }
 		}
 		return { type: 'bridge', linkToExistingUserId: input.explicitLinkUserId }
@@ -65,6 +68,9 @@ export const decidePollarBridge = (input: PollarBridgeDecisionInput): PollarBrid
 	}
 
 	if (!input.walletAddress) {
+		if (input.walletProvisioning === 'NONE') {
+			return { type: 'bridge' }
+		}
 		return input.walletProvisioning === 'FAILED' ? { type: 'fail' } : { type: 'wait' }
 	}
 

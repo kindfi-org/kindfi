@@ -6,11 +6,16 @@ import {
 	type PollarVerifiedSession,
 	registerPollarExternalUser,
 } from './verify-pollar-token'
+import {
+	getPollarWalletProfileFields,
+	getPollarWalletProfileInsertFields,
+	resolvePollarWalletAddress,
+} from './profile-wallet-fields'
 
 export interface LinkedPollarProfile {
 	userId: string
 	email: string
-	walletAddress: string
+	walletAddress: string | null
 	isNewUser: boolean
 	onboardingProvider: 'pollar' | 'legacy_passkey'
 }
@@ -19,7 +24,7 @@ const createAuthUserWithProfile = async (input: {
 	email: string
 	displayName: string
 	pollarUserId: string
-	walletAddress: string
+	walletAddress: string | null
 }): Promise<string> => {
 	const { data: createdUser, error: createError } = await supabaseServiceRole.auth.admin.createUser(
 		{
@@ -47,8 +52,7 @@ const createAuthUserWithProfile = async (input: {
 			role: 'pending',
 			onboarding_provider: 'pollar',
 			pollar_user_id: input.pollarUserId,
-			pollar_wallet_address: input.walletAddress,
-			external_wallet_address: input.walletAddress,
+			...getPollarWalletProfileInsertFields(input.walletAddress),
 			updated_at: new Date().toISOString(),
 		},
 		{ onConflict: 'id' },
@@ -65,26 +69,46 @@ const createAuthUserWithProfile = async (input: {
 const updateProfileWithPollar = async (input: {
 	userId: string
 	pollarUserId: string
-	walletAddress: string
+	walletAddress: string | null
 	email?: string | null
 	displayName?: string | null
 	imageUrl?: string | null
 	linkLegacy: boolean
-}): Promise<void> => {
+}): Promise<{ walletAddress: string | null; email: string | null }> => {
+	const existing = await db
+		.select({
+			pollarWalletAddress: profiles.pollarWalletAddress,
+			externalWalletAddress: profiles.externalWalletAddress,
+			email: profiles.email,
+		})
+		.from(profiles)
+		.where(eq(profiles.id, input.userId))
+		.limit(1)
+
 	await db
 		.update(profiles)
 		.set({
 			onboardingProvider: 'pollar',
 			pollarUserId: input.pollarUserId,
-			pollarWalletAddress: input.walletAddress,
-			externalWalletAddress: input.walletAddress,
-			email: input.email ?? undefined,
+			...getPollarWalletProfileFields(
+				input.walletAddress,
+				existing[0]?.externalWalletAddress ?? null,
+			),
+			email: input.linkLegacy ? undefined : (input.email ?? undefined),
 			displayName: input.displayName ?? undefined,
 			imageUrl: input.imageUrl ?? undefined,
 			updatedAt: new Date().toISOString(),
 			...(input.linkLegacy ? {} : {}),
 		})
 		.where(eq(profiles.id, input.userId))
+
+	return {
+		walletAddress: resolvePollarWalletAddress(
+			input.walletAddress,
+			existing[0]?.pollarWalletAddress ?? null,
+		),
+		email: (input.linkLegacy ? existing[0]?.email : input.email) ?? null,
+	}
 }
 
 /**
@@ -105,7 +129,29 @@ export const linkPollarUserToKindFi = async (
 
 	// Explicit link to logged-in legacy user
 	if (options.linkToExistingUserId) {
-		await updateProfileWithPollar({
+		const [targetProfile, existingPollarOwner] = await Promise.all([
+			db
+				.select({ pollarUserId: profiles.pollarUserId })
+				.from(profiles)
+				.where(eq(profiles.id, options.linkToExistingUserId))
+				.limit(1),
+			db
+				.select({ id: profiles.id })
+				.from(profiles)
+				.where(eq(profiles.pollarUserId, verified.pollarUserId))
+				.limit(1),
+		])
+		if (!targetProfile[0]) {
+			throw new Error('KindFi profile not found for Pollar linking')
+		}
+		if (targetProfile[0].pollarUserId && targetProfile[0].pollarUserId !== verified.pollarUserId) {
+			throw new Error('KindFi profile is already linked to another Pollar identity')
+		}
+		if (existingPollarOwner[0] && existingPollarOwner[0].id !== options.linkToExistingUserId) {
+			throw new Error('Pollar identity is already linked to another KindFi profile')
+		}
+
+		const updatedProfile = await updateProfileWithPollar({
 			userId: options.linkToExistingUserId,
 			pollarUserId: verified.pollarUserId,
 			walletAddress: verified.walletAddress,
@@ -125,8 +171,8 @@ export const linkPollarUserToKindFi = async (
 
 		return {
 			userId: options.linkToExistingUserId,
-			email,
-			walletAddress: verified.walletAddress,
+			email: updatedProfile.email ?? email,
+			walletAddress: updatedProfile.walletAddress,
 			isNewUser: false,
 			onboardingProvider: 'pollar',
 		}
@@ -138,6 +184,7 @@ export const linkPollarUserToKindFi = async (
 			id: profiles.id,
 			email: profiles.email,
 			onboardingProvider: profiles.onboardingProvider,
+			pollarWalletAddress: profiles.pollarWalletAddress,
 		})
 		.from(profiles)
 		.where(eq(profiles.pollarUserId, verified.pollarUserId))
@@ -145,7 +192,7 @@ export const linkPollarUserToKindFi = async (
 
 	if (existingByPollar[0]) {
 		const row = existingByPollar[0]
-		await updateProfileWithPollar({
+		const updatedProfile = await updateProfileWithPollar({
 			userId: row.id,
 			pollarUserId: verified.pollarUserId,
 			walletAddress: verified.walletAddress,
@@ -158,7 +205,7 @@ export const linkPollarUserToKindFi = async (
 		return {
 			userId: row.id,
 			email: row.email ?? email,
-			walletAddress: verified.walletAddress,
+			walletAddress: updatedProfile.walletAddress,
 			isNewUser: false,
 			onboardingProvider: row.onboardingProvider === 'pollar' ? 'pollar' : 'legacy_passkey',
 		}
@@ -170,6 +217,7 @@ export const linkPollarUserToKindFi = async (
 			id: profiles.id,
 			email: profiles.email,
 			onboardingProvider: profiles.onboardingProvider,
+			pollarUserId: profiles.pollarUserId,
 		})
 		.from(profiles)
 		.where(eq(profiles.email, email))
@@ -177,7 +225,10 @@ export const linkPollarUserToKindFi = async (
 
 	if (existingByEmail[0]) {
 		const row = existingByEmail[0]
-		await updateProfileWithPollar({
+		if (row.pollarUserId && row.pollarUserId !== verified.pollarUserId) {
+			throw new Error('KindFi profile is already linked to another Pollar identity')
+		}
+		const updatedProfile = await updateProfileWithPollar({
 			userId: row.id,
 			pollarUserId: verified.pollarUserId,
 			walletAddress: verified.walletAddress,
@@ -197,8 +248,8 @@ export const linkPollarUserToKindFi = async (
 
 		return {
 			userId: row.id,
-			email: row.email ?? email,
-			walletAddress: verified.walletAddress,
+			email: updatedProfile.email ?? email,
+			walletAddress: updatedProfile.walletAddress,
 			isNewUser: false,
 			onboardingProvider: 'pollar',
 		}
