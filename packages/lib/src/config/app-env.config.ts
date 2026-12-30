@@ -21,7 +21,7 @@ export function transformEnv(): AppEnvInterface {
 	const data = process.env as ValidatedEnvInput
 	return {
 		auth: {
-			secret: data.NEXTAUTH_SECRET || 'nextauth-super-secret',
+			secret: data.NEXTAUTH_SECRET ?? process.env.AUTH_SECRET ?? '',
 			url: data.NEXTAUTH_URL || 'http://localhost:3000',
 			token: {
 				expiration: data.JWT_TOKEN_EXPIRATION || 60 * 60 * 24 * 30, // Default to 30 days
@@ -29,8 +29,8 @@ export function transformEnv(): AppEnvInterface {
 			},
 		},
 		database: {
-			url: data.NEXT_PUBLIC_SUPABASE_URL || data.SUPABASE_URL || '',
-			anonKey: data.NEXT_PUBLIC_SUPABASE_ANON_KEY || data.SUPABASE_ANON_KEY || '',
+			url: process.env.NEXT_PUBLIC_SUPABASE_URL || data.SUPABASE_URL || '',
+			anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || data.SUPABASE_ANON_KEY || '',
 			serviceRoleKey: data.SUPABASE_SERVICE_ROLE_KEY || '',
 			connectionString: data.SUPABASE_DB_URL || '',
 			port: data.SUPABASE_PORT || '54321',
@@ -39,7 +39,7 @@ export function transformEnv(): AppEnvInterface {
 			enableEscrowFeature:
 				data.NODE_ENV === 'development' || data.NEXT_PUBLIC_ENABLE_ESCROW_FEATURE === 'true',
 			enableSmartAccountCreation: data.NEXT_PUBLIC_ENABLE_SMART_ACCOUNT_CREATION === 'true', // Must stay false on Mainnet production
-			enablePollarOnboarding: data.NEXT_PUBLIC_ENABLE_POLLAR_ONBOARDING === 'true',
+			enablePollarOnboarding: process.env.NEXT_PUBLIC_ENABLE_POLLAR_ONBOARDING === 'true',
 			enableAdminOpsDashboard:
 				data.NODE_ENV === 'development' || data.NEXT_PUBLIC_ADMIN_OPS_DASHBOARD === 'true',
 		},
@@ -89,12 +89,12 @@ export function transformEnv(): AppEnvInterface {
 				customerId: data.ETHERFUSE_CUSTOMER_ID || '',
 			},
 			pollar: {
-				publishableKey: data.NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY || '',
+				publishableKey: process.env.NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY?.trim() || '',
 				secretKey:
 					data.POLLAR_SECRET_KEY ||
 					(data as { POLAR_WALLET_SECRET_KEY?: string }).POLAR_WALLET_SECRET_KEY ||
 					'',
-				apiBaseUrl: data.POLLAR_API_BASE_URL || 'https://api.pollar.xyz',
+				apiBaseUrl: data.POLLAR_API_BASE_URL || 'https://server.api.pollar.xyz',
 			},
 		},
 		analytics: {
@@ -274,6 +274,9 @@ function createValidationRules<T extends keyof typeof appRequirements>(
 
 	// Mark required fields
 	for (const envVar of requirements.required) {
+		// Client components also read the public web config. The session secret
+		// must only be available and validated on the server.
+		if (envVar === 'NEXTAUTH_SECRET' && typeof window !== 'undefined') continue
 		const configPath = envToConfigMap[envVar]
 		if (configPath) {
 			rules[envVar] = { path: configPath, isRequired: true }

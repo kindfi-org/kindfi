@@ -6,6 +6,11 @@ import {
 } from '~/lib/schemas/onboarding.schemas'
 import type { OnboardingProfileFields, OnboardingState, ProfileRole } from './types'
 
+/** Opening the dashboard requires a role. Protected actions still require full onboarding. */
+export function hasProfileRole(role: ProfileRole | null | undefined): boolean {
+	return Boolean(role && role !== 'pending')
+}
+
 export function isSelectableRole(role: ProfileRole | null): role is 'donor' | 'creator' {
 	return role === 'donor' || role === 'creator'
 }
@@ -39,9 +44,7 @@ export function computeOnboardingState(profile: OnboardingProfileFields): Onboar
 		return { isComplete: false, step: 'role', hasRole, hasPersonalInfo }
 	}
 
-	if (!hasPersonalInfo) {
-		return { isComplete: false, step: 'personal_info', hasRole, hasPersonalInfo }
-	}
-
-	return { isComplete: false, step: 'confirm', hasRole, hasPersonalInfo }
+	// Only saving personal info records completion. The confirmation screen
+	// just navigates away and cannot finish an account edited via settings.
+	return { isComplete: false, step: 'personal_info', hasRole, hasPersonalInfo }
 }

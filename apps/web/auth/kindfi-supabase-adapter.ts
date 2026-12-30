@@ -141,7 +141,7 @@ export function KindfiSupabaseAdapter(): Adapter {
 				const { data: profileData } = await supabase
 					.from('profiles')
 					.select('role, display_name, bio, image_url')
-					.eq('email', email)
+					.eq('next_auth_user_id', user.id)
 					.single()
 
 				if (profileData) {

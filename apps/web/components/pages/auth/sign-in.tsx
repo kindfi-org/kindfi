@@ -15,13 +15,14 @@ import { AuthLayout } from '~/components/shared/layout/auth/auth-layout'
 import { PasskeyInfoDialog } from '~/components/shared/passkey-info-dialog'
 import { usePasskeyAuth } from '~/hooks/passkey/use-passkey-auth'
 import { useFormValidation } from '~/hooks/use-form-validation'
+import { showPasskeyForm } from '~/lib/auth/passkey-availability'
 import { formLayoutClasses } from '~/lib/form/form-styles'
 import { useI18n } from '~/lib/i18n'
 import { savePendingReferralCode } from '~/lib/referral/pending-referral-code'
 
 export function LoginComponent() {
 	const searchParams = useSearchParams()
-	const showPasskeyFlow = !isPollarOnboardingEnabled() || searchParams.get('flow') === 'passkey'
+	const showPasskeyFlow = showPasskeyForm(isPollarOnboardingEnabled(), searchParams.get('flow'))
 	const [email, setEmail] = useState('')
 	const { t } = useI18n()
 
@@ -48,6 +49,7 @@ export function LoginComponent() {
 
 	const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault()
+		if (!showPasskeyFlow) return
 		e.stopPropagation()
 		if (!isEmailInvalid) handleAuth()
 		resetValidation()
@@ -57,8 +59,8 @@ export function LoginComponent() {
 		<AuthLayout>
 			<FormShell
 				title={t('auth.welcomeBack')}
-				subtitle={t('auth.signInSubtitle')}
-				icon={Fingerprint}
+				subtitle={showPasskeyFlow ? t('auth.signInSubtitle') : undefined}
+				icon={showPasskeyFlow ? Fingerprint : undefined}
 				footer={
 					<div className="w-full text-center text-sm text-muted-foreground">
 						{t('auth.dontHaveAccount')}{' '}
@@ -69,7 +71,7 @@ export function LoginComponent() {
 				}
 			>
 				<form className={formLayoutClasses.stack} aria-label="Sign in" onSubmit={onSubmit}>
-					{isPollarOnboardingEnabled() && !showPasskeyFlow ? (
+					{!showPasskeyFlow ? (
 						<PollarLoginSection variant="sign-in" legacyHref="/sign-in?flow=passkey" />
 					) : null}
 

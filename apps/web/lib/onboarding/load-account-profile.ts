@@ -4,10 +4,9 @@ import type { ProfileRole } from './types'
 
 const logger = new Logger()
 
-const FULL_PROFILE_COLUMNS =
-	'role, display_name, bio, image_url, slug, created_at, onboarding_provider, pollar_wallet_address, external_wallet_address, product_tour_completed_at, onboarding_step, onboarding_completed_at'
-
 const BASE_PROFILE_COLUMNS = 'role, display_name, bio, image_url, slug, created_at'
+const WALLET_PROFILE_COLUMNS = `${BASE_PROFILE_COLUMNS}, onboarding_provider, pollar_wallet_address, external_wallet_address`
+const FULL_PROFILE_COLUMNS = `${WALLET_PROFILE_COLUMNS}, product_tour_completed_at, onboarding_step, onboarding_completed_at`
 
 export interface AccountProfileRow {
 	role: ProfileRole | null
@@ -63,11 +62,15 @@ export const loadAccountProfile = async (userId: string): Promise<AccountProfile
 		error: full.error.message,
 	})
 
-	const base = await supabaseServiceRole
-		.from('profiles')
-		.select(BASE_PROFILE_COLUMNS)
-		.eq('id', userId)
-		.maybeSingle()
+	// The onboarding migration came after Pollar. Keep the provider and wallet
+	// when only the newer onboarding columns are missing.
+	const missingOnboardingColumn =
+		/product_tour_completed_at|onboarding_step|onboarding_completed_at/.test(full.error.message)
+	const profiles = supabaseServiceRole.from('profiles')
+	const baseQuery = missingOnboardingColumn
+		? profiles.select(WALLET_PROFILE_COLUMNS)
+		: profiles.select(BASE_PROFILE_COLUMNS)
+	const base = await baseQuery.eq('id', userId).maybeSingle()
 
 	if (base.error || !base.data) {
 		logger.error({
@@ -78,13 +81,8 @@ export const loadAccountProfile = async (userId: string): Promise<AccountProfile
 		return null
 	}
 
-	const row = base.data as Pick<
-		AccountProfileRow,
-		'role' | 'display_name' | 'bio' | 'image_url' | 'slug' | 'created_at'
-	>
-
 	return {
-		...row,
 		...emptyOptionals,
+		...base.data,
 	}
 }

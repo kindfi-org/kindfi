@@ -1,7 +1,9 @@
+import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import { VerifyOTPComponent } from '~/components/pages/auth/otp-validation'
 import { FormShell } from '~/components/shared/form/form-shell'
 import { AuthLayout } from '~/components/shared/layout/auth/auth-layout'
+import { isPasskeyAuthEnabled } from '~/lib/auth/passkey-availability'
 
 function OtpValidationFallback() {
 	return (
@@ -23,6 +25,8 @@ function OtpValidationFallback() {
 }
 
 export default function VerifyOTPPage() {
+	if (!isPasskeyAuthEnabled()) redirect('/sign-up')
+
 	return (
 		<Suspense fallback={<OtpValidationFallback />}>
 			<VerifyOTPComponent />

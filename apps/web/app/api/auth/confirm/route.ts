@@ -4,6 +4,7 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import type { NextRequest } from 'next/server'
 import { AuthErrorHandler } from '~/lib/auth/error-handler'
+import { isPasskeyAuthEnabled } from '~/lib/auth/passkey-availability'
 import { RateLimiter } from '~/lib/auth/rate-limiter'
 import { Logger } from '~/lib/logger'
 import { authConfirmQuerySchema } from '~/lib/schemas/auth.schemas'
@@ -36,6 +37,7 @@ export async function GET(request: NextRequest) {
 		redirect('/error?reason=missing_parameters')
 	}
 	const { token_hash: tokenHash, type, next } = parsed.data
+	if (type === 'signup' && !isPasskeyAuthEnabled()) redirect('/sign-up')
 
 	// Get client IP for rate limiting
 	const headersList = await headers()

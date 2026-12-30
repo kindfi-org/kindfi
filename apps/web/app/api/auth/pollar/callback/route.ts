@@ -3,23 +3,12 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { logger } from '@/lib/logger'
+import { requireAuthenticatedSession } from '~/lib/auth/server-action-auth'
 import { linkPollarUserToKindFi } from '~/lib/pollar/bridge/link-pollar-user'
+import { pollarClientSessionProofSchema } from '~/lib/pollar/bridge/pollar-client-session.schema'
 import { verifyPollarAccessToken } from '~/lib/pollar/bridge/verify-pollar-token'
 
-const callbackSchema = z.object({
-	accessToken: z.string().min(1),
-	pollarUserId: z.string().min(1),
-	walletAddress: z.string().min(1),
-	email: z.string().email().nullable(),
-	authProvider: z.string().nullable(),
-	network: z.string().min(1),
-	profile: z
-		.object({
-			firstName: z.string().nullable().optional(),
-			lastName: z.string().nullable().optional(),
-			avatar: z.string().nullable().optional(),
-		})
-		.optional(),
+const callbackSchema = pollarClientSessionProofSchema.extend({
 	linkToExistingUserId: z.string().uuid().optional(),
 })
 
@@ -38,6 +27,12 @@ export async function POST(req: NextRequest) {
 		if (!parsed.success) {
 			return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
 		}
+		if (parsed.data.linkToExistingUserId) {
+			const session = await requireAuthenticatedSession('pollar-link')
+			if (session.user.id !== parsed.data.linkToExistingUserId) {
+				return NextResponse.json({ error: 'Cannot link Pollar to another user' }, { status: 403 })
+			}
+		}
 
 		const verified = await verifyPollarAccessToken(parsed.data)
 		const linked = await linkPollarUserToKindFi(verified, {
@@ -47,7 +42,6 @@ export async function POST(req: NextRequest) {
 		return NextResponse.json({
 			success: true,
 			userId: linked.userId,
-			email: linked.email,
 			walletAddress: linked.walletAddress,
 			isNewUser: linked.isNewUser,
 			onboardingProvider: linked.onboardingProvider,

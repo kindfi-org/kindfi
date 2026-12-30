@@ -28,7 +28,7 @@ export async function getProjectMembersDataBySlug(client: TypedSupabaseClient, s
 	const userIds = Array.from(new Set(members.map((m) => m.user_id)))
 	const { data: profiles, error: profilesError } = await client
 		.from('profiles')
-		.select('id, display_name, email, image_url')
+		.select('id, display_name, image_url')
 		.in('id', userIds)
 
 	if (profilesError) throw profilesError
@@ -44,7 +44,6 @@ export async function getProjectMembersDataBySlug(client: TypedSupabaseClient, s
 			title: m.title,
 			joinedAt: m.joined_at,
 			displayName: profile?.display_name ?? null,
-			email: profile?.email ?? null,
 			avatar: profile?.image_url ?? null,
 		}
 	})
