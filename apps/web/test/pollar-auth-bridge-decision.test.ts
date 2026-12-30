@@ -72,9 +72,9 @@ describe('decidePollarBridge', () => {
 			walletProvisioning: 'NONE' as const,
 		}
 		expect(decidePollarBridge(returningLogin)).toEqual({ type: 'bridge' })
-		expect(
-			decidePollarBridge({ ...returningLogin, bridgedPollarUserId: 'pollar-user' }),
-		).toEqual({ type: 'skip' })
+		expect(decidePollarBridge({ ...returningLogin, bridgedPollarUserId: 'pollar-user' })).toEqual({
+			type: 'skip',
+		})
 	})
 
 	test('links a walletless Pollar identity to an existing legacy account', () => {
