@@ -46,6 +46,11 @@ export function OnboardingFlow({
 	}
 
 	const handlePersonalInfoComplete = (name: string, bioText: string) => {
+		// Admins don't have a donor or creator confirmation screen.
+		if (!role) {
+			handleFinished()
+			return
+		}
 		setDisplayName(name)
 		setBio(bioText)
 		setStep('confirm')

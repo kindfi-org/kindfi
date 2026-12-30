@@ -23,6 +23,7 @@ export const kindfiWebAuthnProvider = CredentialsProvider({
 			const profileData = await db
 				.select({
 					id: profiles.id,
+					email: profiles.email,
 					nextAuthUserId: profiles.nextAuthUserId,
 					displayName: profiles.displayName,
 					bio: profiles.bio,
@@ -43,6 +44,7 @@ export const kindfiWebAuthnProvider = CredentialsProvider({
 			const deviceData = await db
 				.select({
 					credentialId: devices.credentialId,
+					identifier: devices.identifier,
 					publicKey: devices.publicKey,
 					address: devices.address,
 					userId: devices.userId,
@@ -60,10 +62,16 @@ export const kindfiWebAuthnProvider = CredentialsProvider({
 				throw new Error('Device not found or credentials mismatch')
 			}
 
+			// Older passkeys can predate the profile email. Only use the matched device as fallback.
+			const email = userData.email?.trim() || deviceInfo.identifier.trim()
+			if (!email || email.toLowerCase() !== credentials.email?.trim().toLowerCase()) {
+				throw new Error('Passkey identity mismatch')
+			}
+
 			return {
-				id: credentials.userId,
-				email: credentials.email,
-				name: userData.displayName || credentials.email,
+				id: userData.id,
+				email,
+				name: userData.displayName || email,
 				image: userData.imageUrl || null,
 				device: {
 					credential_id: deviceInfo.credentialId,

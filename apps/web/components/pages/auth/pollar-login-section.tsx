@@ -6,7 +6,9 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Button } from '~/components/base/button'
 import { usePollarAuthBridge } from '~/hooks/pollar/use-pollar-auth-bridge'
+import { isPasskeyAuthEnabled } from '~/lib/auth/passkey-availability'
 import { useI18n } from '~/lib/i18n'
+import { isPollarConfigured } from '~/lib/pollar/config'
 import { usePollarProviderReady } from '~/lib/pollar/provider'
 import { useIsClient } from '~/lib/pollar/use-is-client'
 import { cn } from '~/lib/utils'
@@ -25,8 +27,8 @@ export const PollarLoginSection = ({
 	const isClient = useIsClient()
 	const pollarReady = usePollarProviderReady()
 
-	if (!isPollarOnboardingEnabled()) {
-		return null
+	if (!isPollarOnboardingEnabled() || !isPollarConfigured()) {
+		return <PollarLoginSectionShell variant={variant} legacyHref={legacyHref} isConfigError />
 	}
 
 	if (!isClient || !pollarReady) {
@@ -191,29 +193,31 @@ const PollarLoginSectionShell = ({
 				</div>
 			</div>
 
-			<div className="border-t border-slate-100 bg-slate-50/40 px-5 py-4">
-				<div className="relative mb-3">
-					<div className="absolute inset-0 flex items-center">
-						<span className="w-full border-t border-slate-200" />
+			{isPasskeyAuthEnabled() ? (
+				<div className="border-t border-slate-100 bg-slate-50/40 px-5 py-4">
+					<div className="relative mb-3">
+						<div className="absolute inset-0 flex items-center">
+							<span className="w-full border-t border-slate-200" />
+						</div>
+						<div className="relative flex justify-center">
+							<span className="bg-slate-50/40 px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+								{translate('auth.orContinueWith')}
+							</span>
+						</div>
 					</div>
-					<div className="relative flex justify-center">
-						<span className="bg-slate-50/40 px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-							{translate('auth.orContinueWith')}
-						</span>
-					</div>
-				</div>
 
-				<Button
-					asChild
-					variant="ghost"
-					className="h-10 w-full rounded-xl text-sm font-medium text-slate-700 hover:bg-white hover:text-slate-900"
-				>
-					<Link href={legacyHref} className="inline-flex items-center justify-center gap-2">
-						<Fingerprint className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-						{translate('auth.usePasskeyInstead')}
-					</Link>
-				</Button>
-			</div>
+					<Button
+						asChild
+						variant="ghost"
+						className="h-10 w-full rounded-xl text-sm font-medium text-slate-700 hover:bg-white hover:text-slate-900"
+					>
+						<Link href={legacyHref} className="inline-flex items-center justify-center gap-2">
+							<Fingerprint className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+							{translate('auth.usePasskeyInstead')}
+						</Link>
+					</Button>
+				</div>
+			) : null}
 		</div>
 	)
 }

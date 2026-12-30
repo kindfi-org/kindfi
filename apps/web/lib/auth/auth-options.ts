@@ -6,13 +6,16 @@ import { logger } from '@/lib/logger'
 import { kindfiPollarProvider } from '~/auth/kindfi-pollar.provider'
 import { KindfiSupabaseAdapter } from '~/auth/kindfi-supabase-adapter'
 import { kindfiWebAuthnProvider } from '~/auth/kindfi-webauthn.provider'
+import { isPasskeyAuthEnabled } from '~/lib/auth/passkey-availability'
 import { signSupabaseAccessToken } from '~/lib/auth/supabase-access-token'
 
 const appConfig: AppEnvInterface = appEnvConfig('web')
 
 export const nextAuthOption: NextAuthOptions = {
 	adapter: KindfiSupabaseAdapter(),
-	providers: [kindfiWebAuthnProvider, kindfiPollarProvider],
+	providers: isPasskeyAuthEnabled()
+		? [kindfiWebAuthnProvider, kindfiPollarProvider]
+		: [kindfiPollarProvider],
 	pages: {
 		signIn: '/sign-in',
 		// signOut: '/sign-out',
@@ -39,13 +42,11 @@ export const nextAuthOption: NextAuthOptions = {
 				}
 
 				// Pollar wallet in session
-				if (
-					account?.provider === 'pollar' &&
-					(userData as User & { wallet?: { address: string } }).wallet
-				) {
-					token.wallet = (
-						userData as User & { wallet: { address: string; provider: string } }
-					).wallet
+				if (account?.provider === 'pollar') {
+					const pollarWallet = (userData as User & { wallet?: { address: string } }).wallet
+					if (pollarWallet) {
+						token.wallet = pollarWallet
+					}
 				}
 			}
 

@@ -6,7 +6,6 @@ type ProfileRow = {
 	display_name: string | null
 	bio: string | null
 	image_url: string | null
-	email: string | null
 }
 
 type TeamInsertInput = {
@@ -79,7 +78,7 @@ export async function createTeamMemberRecord(input: TeamInsertInput) {
 
 		const { data: profileData, error: profileError } = await supabaseServiceRole
 			.from('profiles')
-			.select('id, display_name, bio, image_url, email')
+			.select('id, display_name, bio, image_url')
 			.eq('id', userId)
 			.maybeSingle()
 
@@ -120,7 +119,7 @@ export async function createTeamMemberRecord(input: TeamInsertInput) {
 
 	const resolvedFullName =
 		type === 'registered'
-			? profile?.display_name?.trim() || profile?.email || 'Team Member'
+			? profile?.display_name?.trim() || 'Team Member'
 			: (fullName?.trim() ?? '')
 
 	const sharedInsert = {

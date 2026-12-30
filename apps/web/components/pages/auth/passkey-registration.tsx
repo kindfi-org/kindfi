@@ -74,7 +74,6 @@ export function PasskeyRegistrationComponent() {
 
 			const sessionResult = await createSessionAction({
 				userId,
-				email: userEmail,
 			})
 
 			if (!sessionResult.success) {

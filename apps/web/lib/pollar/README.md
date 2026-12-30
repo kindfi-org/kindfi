@@ -4,8 +4,11 @@ Isolated module for [Pollar](https://docs.pollar.xyz) social/email wallet onboar
 
 ## Feature flag
 
+Enable Pollar in production at build time and at runtime. The following configuration is for local Testnet development.
+
 ```bash
 NEXT_PUBLIC_ENABLE_POLLAR_ONBOARDING=true
+NEXT_PUBLIC_TRUSTLESS_WORK_NETWORK=testnet
 NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY=pub_testnet_...
 POLLAR_SECRET_KEY=sec_testnet_...   # server-only
 ```
@@ -14,12 +17,20 @@ POLLAR_SECRET_KEY=sec_testnet_...   # server-only
 
 ```
 Pollar login (Google/GitHub/Email)
-  → Pollar SDK session (custodial G-address)
-  → POST /api/auth/pollar/callback (prefer POST /v1/tokens/verify; fallback SDK JWT claims when API 404)
+  → Pollar SDK session (with or without a wallet)
+  → POST /api/auth/pollar/callback → POST https://server.api.pollar.xyz/v3/tokens/verify
   → profiles upsert (onboarding_provider=pollar)
   → signIn('pollar') → NextAuth JWT
   → Donations/escrow via signAndSubmitTx(unsignedXdr)
 ```
+
+KindFi checks the [Pollar Server API](https://server.api.pollar.xyz/openapi.v3.json) response before linking a profile or issuing a session.
+If verification fails, sign-in stops. Keep the publishable and secret keys on the same application and network.
+
+Signed-in accounts with a role can open `/profile` even without a bio. Accounts with a pending or missing role go to `/onboarding`.
+Protected actions still require full onboarding. Apply `20260820000000_add_onboarding_state_to_profiles.sql` so KindFi can save onboarding progress.
+
+Deploy the role-only login lookup before applying `20261230035936_restrict_anonymous_profile_reads.sql`. Anonymous clients can select public profile fields by ID. Selecting all columns or filtering by email will fail. Keep profile email lookups on the server after verifying the Pollar identity.
 
 ## Dashboard setup (required)
 
@@ -32,7 +43,7 @@ Pollar login (Google/GitHub/Email)
 ## Client wiring checklist
 
 - `KindfiPollarProvider` wraps the app with `@pollar/react/styles.css` imported
-- Client SDK uses `https://sdk.api.pollar.xyz` (not `api.pollar.xyz` — that's server-only)
+- Use `https://sdk.api.pollar.xyz` for the browser SDK and `https://server.api.pollar.xyz` for the server.
 - CSP `connect-src` must include `https://sdk.api.pollar.xyz`
 - Use `login({ provider: 'google' })` from `usePollar()`, not a raw fetch
 
@@ -57,10 +68,11 @@ Validate on testnet before mainnet:
 
 See `spike/trustless-work-fund-escrow-spike.md` for the testnet validation checklist.
 
-## Dual onboarding paths
+## Sign-in methods
 
-- **Pollar** (default when flag on): `/sign-up`, `/sign-in` — no passkey, no wallet extension
-- **Legacy passkey**: `/sign-up?flow=passkey`, `/sign-in?flow=passkey`
+Production uses Pollar for both `/sign-up` and `/sign-in`. Passkey login, registration, and the legacy signup email flow are disabled there. Existing sessions expire normally.
+
+Development, tests, and Vercel previews retain the legacy flow at `/sign-up?flow=passkey` and `/sign-in?flow=passkey`.
 
 ## Deferred funding + KYC
 
@@ -89,7 +101,7 @@ The SDK calls this once on load to verify a persisted session. Common causes:
 The bridge runs only after Pollar sets `verified: true` (server confirmed session). Ensure:
 
 - `loginWithPollar()` (not raw `openLoginModal()`) was used so auto-bridge is armed.
-- `POLLAR_SECRET_KEY` matches the same Pollar app and network as `NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY` (used for `POST /v1/tokens/verify`, not local JWT decode).
+- Check that `POLLAR_SECRET_KEY` and `NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY` match the network in `NEXT_PUBLIC_TRUSTLESS_WORK_NETWORK`.
 - Pollar account includes an email (required for KindFi profile linking).
 
 

@@ -12,7 +12,8 @@ import {
 	validateInput,
 } from '~/lib/auth/server-action-auth'
 import { Logger } from '~/lib/logger'
-import { getOnboardingStateForUser, ONBOARDING_PATH } from '~/lib/onboarding/guard'
+import { ONBOARDING_PATH } from '~/lib/onboarding/guard'
+import { hasProfileRole } from '~/lib/onboarding/state'
 import {
 	createSessionInputSchema,
 	updateDeviceWithDeployeeInputSchema,
@@ -25,10 +26,9 @@ const errorHandler = new AuthErrorHandler(logger)
 
 export async function createSessionAction(input: {
 	userId: string
-	email: string
 	callbackUrl?: string
 }): Promise<AuthResponse> {
-	let validated: { userId: string; email: string; callbackUrl?: string }
+	let validated: { userId: string; callbackUrl?: string }
 	try {
 		validated = validateInput(createSessionInputSchema, input, 'createSessionAction')
 	} catch (error) {
@@ -54,9 +54,10 @@ export async function createSessionAction(input: {
 	const supabase = await createSupabaseServerClient()
 
 	try {
+		// Providers verify identity. This pre-login request only chooses the next page.
 		const { data: userData, error: userError } = await supabase
 			.from('profiles')
-			.select('id, email')
+			.select('role')
 			.eq('id', validated.userId)
 			.single()
 
@@ -68,40 +69,20 @@ export async function createSessionAction(input: {
 			}
 		}
 
-		const normalizedInputEmail = validated.email.trim().toLowerCase()
-		const normalizedProfileEmail = userData.email?.trim().toLowerCase()
-
-		if (normalizedProfileEmail && normalizedProfileEmail !== normalizedInputEmail) {
-			return {
-				success: false,
-				message: 'User verification failed. Email does not match registered user.',
-				error: 'User verification failed',
-			}
-		}
-
-		logger.info({
-			eventType: 'SESSION_CREATED',
-			userId: validated.userId,
-			email: validated.email,
-		})
-
-		const onboardingState = await getOnboardingStateForUser(validated.userId)
-		const redirectTarget = onboardingState?.isComplete
+		const redirectTarget = hasProfileRole(userData.role)
 			? resolveSafeCallbackUrl(validated.callbackUrl, '/profile')
 			: ONBOARDING_PATH
 
 		return {
 			success: true,
-			message: 'Session created successfully',
+			message: 'Login destination resolved',
 			redirect: redirectTarget,
-			data: userData,
-		} as AuthResponse
+		}
 	} catch (error) {
 		logger.error({
 			eventType: 'SESSION_CREATION_ERROR',
 			error: error instanceof Error ? error.message : 'Unknown error',
 			userId: validated.userId,
-			email: validated.email,
 		})
 		return errorHandler.handleAuthError(error as AuthError, 'create_session')
 	}

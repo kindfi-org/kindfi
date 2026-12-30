@@ -7,6 +7,7 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
 import { getRpIdFromOrigin } from '@/lib/passkey/rp-id-helper'
+import { isPasskeyAuthEnabled } from '~/lib/auth/passkey-availability'
 import { verifyRegistrationSchema } from '~/lib/schemas/passkey.schemas'
 import { validateRequest } from '~/lib/utils/validation'
 
@@ -17,6 +18,8 @@ import { validateRequest } from '~/lib/utils/validation'
  * This replaces the KYC server endpoint and integrates with OpenZeppelin Smart Accounts
  */
 export async function POST(req: NextRequest) {
+	if (!isPasskeyAuthEnabled()) return new NextResponse(null, { status: 404 })
+
 	try {
 		const body = await req.json()
 		const validation = validateRequest(verifyRegistrationSchema, body)

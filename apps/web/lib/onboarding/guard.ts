@@ -51,24 +51,16 @@ export async function requireCompletedOnboarding(currentPathname?: string): Prom
 			eventType: 'ONBOARDING_STATE_UNAVAILABLE',
 			userId: session.user.id,
 		})
-		// The session is valid. Sending the user to /sign-in here makes the
-		// Pollar sign-in page reload /profile, which redirects back again.
-		return {
-			userId: session.user.id,
-			state: {
-				isComplete: true,
-				step: 'completed',
-				hasRole: false,
-				hasPersonalInfo: false,
-			},
-		}
 	}
 
-	if (!state.isComplete && currentPathname !== ONBOARDING_PATH) {
+	if (!state?.isComplete && currentPathname !== ONBOARDING_PATH) {
 		redirect(ONBOARDING_PATH)
 	}
 
-	return { userId: session.user.id, state }
+	return {
+		userId: session.user.id,
+		state: state ?? { isComplete: false, step: 'role', hasRole: false, hasPersonalInfo: false },
+	}
 }
 
 export type OnboardingGuardFailure = {

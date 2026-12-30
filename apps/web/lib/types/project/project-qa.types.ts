@@ -2,7 +2,7 @@ import type { Enums, Tables } from '@services/supabase'
 
 export type ProfileRow = Tables<'profiles'>
 export type UserData =
-	| ProfileRow
+	| Pick<ProfileRow, 'id' | 'display_name' | 'image_url' | 'role'>
 	| { id: string; full_name: string; is_team_member: boolean }
 	| null
 

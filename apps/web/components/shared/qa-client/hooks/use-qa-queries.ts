@@ -23,29 +23,7 @@ export const useQAQueries = ({
 		'projectQuestions',
 		async (supabase: TypedSupabaseClient) => {
 			try {
-				const { data, error } = await supabase
-					.from('comments')
-					.select(
-						`
-					*,
-					author:profiles (id, full_name, image_url, email),
-					project_members (role, project_id, profile_id)
-				`,
-					)
-					.eq('project_id', projectId)
-					.eq('type', 'question')
-					.is('parent_comment_id', null)
-					.order('created_at', { ascending: false })
-
-				if (error) throw error
-
-				if (!data || !data.length) {
-					logger.warn('No questions found for this project')
-					return []
-				}
-
-				const mapped = await fetchQuestions(supabase, projectId)
-				return mapped
+				return await fetchQuestions(supabase, projectId)
 			} catch (err) {
 				logger.error('Error fetching questions:', err)
 				return []

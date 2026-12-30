@@ -18,6 +18,7 @@ import { FormShell } from '~/components/shared/form/form-shell'
 import { AuthLayout } from '~/components/shared/layout/auth/auth-layout'
 import { PasskeyInfoDialog } from '~/components/shared/passkey-info-dialog'
 import { useFormValidation } from '~/hooks/use-form-validation'
+import { showPasskeyForm } from '~/lib/auth/passkey-availability'
 import { formLayoutClasses } from '~/lib/form/form-styles'
 import { useI18n } from '~/lib/i18n'
 import { savePendingReferralCode } from '~/lib/referral/pending-referral-code'
@@ -26,7 +27,7 @@ import { cn } from '~/lib/utils'
 export function SignupComponent() {
 	const router = useRouter()
 	const searchParams = useSearchParams()
-	const showPasskeyFlow = !isPollarOnboardingEnabled() || searchParams.get('flow') === 'passkey'
+	const showPasskeyFlow = showPasskeyForm(isPollarOnboardingEnabled(), searchParams.get('flow'))
 	const { t } = useI18n()
 
 	useEffect(() => {
@@ -42,7 +43,7 @@ export function SignupComponent() {
 		success: '',
 	})
 
-	const { isEmailInvalid, doesEmailExist, handleValidation, resetValidation } = useFormValidation({
+	const { isEmailInvalid, handleValidation, resetValidation } = useFormValidation({
 		email: true,
 	})
 
@@ -54,6 +55,7 @@ export function SignupComponent() {
 
 	const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault()
+		if (!showPasskeyFlow) return
 		if (isEmailInvalid || !email) return
 
 		setSignUpState({ isSubmitting: true, error: '', success: '' })
@@ -81,22 +83,11 @@ export function SignupComponent() {
 		resetValidation()
 	}
 
-	const emailExistsError =
-		email && !isEmailInvalid && doesEmailExist ? (
-			<>
-				{t('auth.accountExists')}{' '}
-				<Link className="font-medium text-primary hover:underline" href="/sign-in">
-					{t('auth.signIn')}
-				</Link>{' '}
-				{t('auth.instead')}.
-			</>
-		) : undefined
-
 	return (
 		<AuthLayout>
 			<FormShell
 				title={t('auth.createAccount')}
-				subtitle={t('auth.signUpSubtitle')}
+				subtitle={showPasskeyFlow ? t('auth.signUpSubtitle') : undefined}
 				icon={UserPlus}
 				footer={
 					<div className="w-full text-center text-sm text-muted-foreground">
@@ -108,21 +99,20 @@ export function SignupComponent() {
 				}
 			>
 				<form className={formLayoutClasses.stack} aria-label="Sign up" onSubmit={onSubmit}>
-					<CSRFTokenField />
-
-					{isPollarOnboardingEnabled() && !showPasskeyFlow ? (
+					{!showPasskeyFlow ? (
 						<PollarLoginSection variant="sign-up" legacyHref="/sign-up?flow=passkey" />
 					) : null}
 
 					{showPasskeyFlow ? (
 						<>
+							<CSRFTokenField />
 							{success ? <FormAlert variant="success">{success}</FormAlert> : null}
 							{error ? <FormAlert variant="error">{error}</FormAlert> : null}
 
 							<FormFieldGroup
 								id="email"
 								label={t('auth.email')}
-								error={isEmailInvalid ? t('auth.invalidEmail') : emailExistsError}
+								error={isEmailInvalid ? t('auth.invalidEmail') : undefined}
 								required
 							>
 								<div className="relative">
@@ -136,7 +126,7 @@ export function SignupComponent() {
 										type="email"
 										placeholder={t('auth.emailPlaceholder')}
 										required
-										aria-invalid={isEmailInvalid || Boolean(emailExistsError)}
+										aria-invalid={isEmailInvalid}
 										onChange={onEmailChange}
 										value={email}
 										autoComplete="email"
@@ -148,7 +138,7 @@ export function SignupComponent() {
 							<Button
 								className="gradient-btn w-full text-white"
 								type="submit"
-								disabled={isSubmitting || isEmailInvalid || !email || Boolean(emailExistsError)}
+								disabled={isSubmitting || isEmailInvalid || !email}
 								aria-live="polite"
 								aria-busy={isSubmitting}
 							>

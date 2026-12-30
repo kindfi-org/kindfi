@@ -1,11 +1,11 @@
 import { isAdminOpsDashboardEnabled } from '@packages/lib/admin'
-import { prefetchSupabaseQuery } from '@packages/lib/supabase-server'
 import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query'
 import { AdminUsersList } from '~/components/sections/admin/admin-users-list'
 import { AdminUsersPage } from '~/components/sections/admin/users/admin-users-page'
 import { getAdminUsers } from '~/lib/queries/admin/get-admin-users'
 import { getAllUsers } from '~/lib/queries/admin/get-all-users'
-import { prefetchAdminSurface } from '~/lib/supabase/prefetch-admin-query'
+import { prefetchAdminQuery, prefetchAdminSurface } from '~/lib/supabase/prefetch-admin-query'
+import { requireAdmin } from '~/lib/utils/admin'
 import {
 	adminUsersQuerySchema,
 	normalizeAdminListParams,
@@ -17,6 +17,7 @@ export default async function AdminUsersRoute({
 }: {
 	searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+	await requireAdmin()
 	const queryClient = new QueryClient()
 
 	if (isAdminOpsDashboardEnabled()) {
@@ -38,7 +39,7 @@ export default async function AdminUsersRoute({
 		)
 	}
 
-	await prefetchSupabaseQuery(queryClient, 'admin-users', (client) => getAllUsers(client), [])
+	await prefetchAdminQuery(queryClient, 'admin-users', getAllUsers)
 
 	const dehydratedState = dehydrate(queryClient)
 

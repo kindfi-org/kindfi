@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { type NextRequestWithAuth, withAuth } from 'next-auth/middleware'
 import { logger } from '@/lib/logger'
 import { ensureCsrfTokenCookie } from '~/app/actions/csrf'
+import { isPasskeyAuthEnabled } from '~/lib/auth/passkey-availability'
 
 // * Infer the type of the first parameter of updateSession
 type ExpectedRequestType = Parameters<typeof updateSession>[0]
@@ -46,6 +47,14 @@ export default withAuth(
 	async function middleware(req: NextRequestWithAuth) {
 		try {
 			const { pathname } = req.nextUrl
+
+			// Redirect before React renders and discard legacy OTP email parameters.
+			if (
+				!isPasskeyAuthEnabled() &&
+				(pathname === '/passkey-registration' || pathname === '/otp-validation')
+			) {
+				return NextResponse.redirect(new URL('/sign-up', req.url))
+			}
 
 			await ensureCsrfTokenCookie()
 			// Getting token from encrypted cookie - NextAuth handles decryption
