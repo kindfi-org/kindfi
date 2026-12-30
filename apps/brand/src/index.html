@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KindFi Brand Studio</title>
+<!-- styles -->
+</head>
+<body>
+<header>
+ <div class="wrap header">
+ <a class="identity" href="#create" aria-label="KindFi Brand Studio"><!-- logo --><span>Brand studio</span></a>
+ <nav aria-label="Workspace">
+ <a href="#create">Create</a><a href="#plan">Post planner</a><a href="#assets">Brand assets</a><a href="#guide">Playbook</a>
+ </nav>
+ <div class="lang"><span>Post language</span><div class="switch" role="group" aria-label="Post language">
+ <button type="button" data-lang="es" aria-label="Español" aria-pressed="true">ES</button><button type="button" data-lang="en" aria-label="English" aria-pressed="false">EN</button>
+ </div></div>
+ </div>
+</header>
+<main class="wrap">
+<section id="create" class="page">
+ <div class="workbench">
+ <div class="proof">
+ <div class="row">
+ <select id="format" aria-label="Image format"><option value="feed">Feed · 4∶5</option><option value="story">Story / Reel · 9∶16</option><option value="square">Square · 1∶1</option><option value="landscape">Landscape · 1.91∶1</option></select>
+ <span id="pixels"></span>
+ </div>
+ <div class="paper"><canvas id="post" width="1080" height="1350" role="img" aria-label="Post preview"></canvas></div>
+ <div class="pager"><button type="button" id="prev" aria-label="Previous post">←</button><span id="position"></span><button type="button" id="next" aria-label="Next post">→</button></div>
+ </div>
+ <div class="controls">
+ <div class="row"><h1>Create a post</h1><span id="saved" class="saved" role="status"></span></div>
+ <label>Plan entry<select id="entry"></select></label>
+ <div class="subnav" role="group" aria-label="Edit post">
+ <button type="button" data-panel="message" aria-pressed="true">Message</button>
+ <button type="button" data-panel="style" aria-pressed="false">Design</button>
+ <button type="button" data-panel="caption" aria-pressed="false">Caption &amp; link</button>
+ </div>
+ <div id="message" class="editor">
+ <label>Headline<textarea id="headline" rows="2" maxlength="84"></textarea></label>
+ <label>Supporting text<textarea id="description" rows="3" maxlength="185"></textarea></label>
+ <div class="pair"><label>Call to action<input id="action" maxlength="50"></label><label>Location<input id="place" maxlength="50"></label></div>
+ </div>
+ <div id="style" hidden class="editor">
+ <fieldset><legend>Color palette</legend><div class="options" id="palette"></div></fieldset>
+ <fieldset><legend>Illustration</legend><div class="options" id="art"></div></fieldset>
+ <small>Switch formats above the preview. Use the same format for all images in a carousel.</small>
+ </div>
+ <div id="caption" hidden class="editor">
+ <label>Social caption<textarea id="copy" rows="4" maxlength="2000"></textarea></label>
+ <label>Campaign link<input type="url" id="link"></label>
+ <p class="hint">The link goes into the copied caption. Add a link sticker to Stories.</p>
+ <details><summary>Image description</summary><p id="alt"></p><button type="button" class="secondary" id="copy-alt">Copy alt text</button></details>
+ </div>
+ <div id="warning" role="alert" hidden></div>
+ <div class="actions">
+ <button type="button" class="primary" id="save" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Download PNG</button>
+ <button type="button" class="secondary" id="copy-post"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Copy caption</button>
+ </div>
+ <div class="review"><p><strong>Before posting</strong> <span id="check"></span></p><button type="button" id="reset" class="link">Reset draft</button></div>
+ </div>
+ </div>
+</section>
+<section id="plan" class="page" hidden>
+ <div class="row page-title"><div><h1>Four weeks of posts</h1><p>Three posts a week. Dates and statuses are planning notes. Nothing posts automatically.</p></div>
+ <button type="button" class="primary" id="csv">Download CSV</button></div>
+ <div class="row schedule"><label>First post<input type="date" id="start"></label><p id="summary"></p></div>
+ <div id="weeks"></div>
+ <p class="hint">Select a post to edit. Changing its design or text returns that language to Draft. Track visits, donations and introductions in the exported CSV.</p>
+</section>
+<section id="assets" class="page" hidden>
+ <div class="page-title"><h1>Brand assets</h1><p>Use the horizontal Ink logo on light backgrounds or White on dark ones. Leave half a heart’s width of clear space around the artwork.</p></div>
+ <div class="row logo-controls"><label for="logo-layout">Logo layout</label><select id="logo-layout"></select><span class="hint">All logo files have transparent backgrounds.</span></div>
+ <div id="logos" class="cards"></div>
+ <h2>Social profiles</h2>
+ <div class="row bio"><p id="bio"></p><button type="button" class="secondary" id="copy-bio">Copy bio</button></div>
+ <div id="profiles" class="cards"></div>
+ <h2>Color</h2><p>Use Ink on light colors and Paper on dark colors. Select a swatch to copy the hex code.</p>
+ <div id="swatches"></div>
+ <h2>Typography</h2>
+ <div class="columns samples"><div><small>Instrument Serif · Headlines</small><p id="sample"></p></div>
+ <div><small>DM Sans · Instructions and details</small><h3>Follow the work.</h3><p>Choose a project. Meet the people behind it. Follow what happens after you give.</p></div></div>
+ <p class="hint">The full export includes both webfonts and their licenses. Keep the KindFi trademark notice with the kit.</p>
+</section>
+<section id="guide" class="page" hidden>
+ <div class="page-title"><h1>Publishing playbook</h1><p>KindFi helps people support community projects across Latin America and follow the work their donations fund.</p></div>
+ <div class="guide-intro"><h2>Give to the work.<br>See what grows.</h2><h2 lang="es">Apoya el trabajo.<br>Mira cómo crece.</h2></div>
+ <div class="columns">
+ <article><h2>How we sound</h2><p>Name the organizer, the place and one concrete need. Give readers one action. Sharing a link or making an introduction counts.</p>
+ <p><strong>KindFi</strong> explains the goal and how to follow progress. <strong>Organizers</strong> describe their own work. <strong>Founders</strong> share a first-person lesson or ask for an introduction.</p>
+ <p lang="es">En Costa Rica, usá “compartí” y “conocé”. Para una publicación regional, usa “comparte” y “conoce”.</p>
+ <h3>Payment language</h3><p>Explain the supported method before asking someone to donate. For example, “This campaign accepts USDC on Stellar.” Check the current checkout before making any claims about fees or availability.</p></article>
+ <article><h2>Our weekly rhythm</h2><ol>
+ <li><strong>Introduce.</strong> Start with the community and a specific need. Ask an organizer to share directly with people they know.</li>
+ <li><strong>Explain.</strong> Show a budget item, a milestone or a dated update. If you have no new numbers, explain how readers can check the project themselves.</li>
+ <li><strong>Invite.</strong> Ask for one introduction, one share or one contribution. Follow up with permission.</li>
+ </ol><p>At the end of the week, compare page visits, confirmed gifts and useful introductions by channel. Keep a note about what you would repeat.</p></article>
+ <article><h2>Photos and short video</h2><p>Use organizer-approved footage of the work. For a school, film a coach laying out cones or volunteers packing snacks. Record permission for each channel privately.</p><p>Before showing a child, confirm guardian consent and respect the child’s wishes. Avoid identifying details, private documents and medical claims. Use illustrations when permission is uncertain.</p>
+ <h3>A 15-second Reel</h3><p>Open with the place for 3 seconds. Give the organizer 8 seconds to name the need. End with a 4-second invitation. Caption the audio and use the Story export as the cover.</p></article>
+ <article><h2>Before publishing</h2><ul>
+ <li>Verify the organizer’s wording, permissions, date and direct link. Confirm the cause still accepts support.</li>
+ <li>Keep goals, funds raised, funds released and work delivered separate. Use dated evidence for results.</li>
+ <li>For matching gifts, verify the sponsor, dates, cap and terms. Agree on logo use before naming a partner.</li>
+ <li>Check the crop, caption, image description and link on a phone. Mark Published only after sharing manually.</li>
+ </ul><p>Find the sponsor pitch, organizer brief, carousel and reporting templates in the kit’s <strong>templates</strong> folder.</p></article>
+ </div>
+ <details><summary>Trademark, software and font licenses</summary><pre><!-- licenses --></pre></details>
+</section>
+</main>
+<footer class="wrap row"><small id="storage">Drafts stay in this browser.</small><small>KindFi · Brand studio</small></footer>
+<div role="status" id="toast"></div>
+<dialog id="manual"><form method="dialog"><h3>Copy this text</h3><textarea id="selection" rows="7" readonly></textarea><button type="submit" class="primary">Done</button></form></dialog>
+<!-- script -->
+</body></html>

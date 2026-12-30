@@ -1,6 +1,26 @@
 version: "3"
 
 tasks:
+  brand:dev:
+    desc: "Open the local KindFi brand studio server"
+    cmds:
+      - bun run brand
+
+  brand:assets:
+    desc: "Refresh the permanent KindFi logo and social asset files"
+    cmds:
+      - bun run brand:assets
+
+  brand:build:
+    desc: "Build the offline brand studio and social assets"
+    cmds:
+      - bun run brand:build
+
+  brand:test:
+    desc: "Typecheck and test the brand studio"
+    cmds:
+      - bun run brand:test
+
   # ? Task to install dependencies for all packages
   install:
     desc: "Install dependencies for all packages"

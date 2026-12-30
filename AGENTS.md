@@ -11,6 +11,7 @@ KindFi is a Bun workspaces monorepo for blockchain-powered social-impact crowdfu
 | Path | Package | Purpose |
 |------|---------|---------|
 | `apps/web` | Next.js app | Main product UI, API routes, server actions |
+| `apps/brand` | `@kindfi/brand` | Local brand studio, social calendar and campaign templates. See `apps/brand/README.md`. |
 | `apps/contract` | Rust/Soroban | Smart contracts (auth, governance, NFT, quest, referral, reputation, streak) |
 | `apps/indexer` | `@kindfi/indexer` | SubQuery indexer for on-chain activity → off-chain data |
 | `services/supabase` | `@services/supabase` | Supabase CLI, migrations, generated types/schemas |

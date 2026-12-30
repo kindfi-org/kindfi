@@ -5,6 +5,7 @@ The KindFi monorepo contains the following apps, services, and packages:
 ## Apps
 
 - [apps/web](./apps/web): The Next.js web application
+- [apps/brand](./apps/brand) — Run `bun run brand` to prepare bilingual social posts, plan a month of outreach and export KindFi's brand assets.
 - [apps/contract](./apps/contract): Stellar/Soroban smart contracts (Rust)
 - [apps/indexer](./apps/indexer): SubQuery indexer for blockchain data indexing
 

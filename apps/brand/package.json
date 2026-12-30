@@ -1,0 +1,16 @@
+{
+	"name": "@kindfi/brand",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "bun scripts/dev.ts",
+		"assets": "bun scripts/assets.ts",
+		"build": "bun scripts/build.ts",
+		"test": "bun test",
+		"typecheck": "tsc --noEmit -p tsconfig.json"
+	},
+	"devDependencies": {
+		"@napi-rs/canvas": "1.0.0"
+	}
+}
