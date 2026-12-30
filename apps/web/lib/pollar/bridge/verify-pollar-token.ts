@@ -1,23 +1,13 @@
 import { appEnvConfig } from '@packages/lib/config'
 import { isExternalStellarWalletAddress } from '@packages/lib/utils/wallet-address'
-import jwt from 'jsonwebtoken'
+import type { z } from 'zod'
 import { logger } from '@/lib/logger'
 
-const POLLAR_API_DEFAULT = 'https://api.pollar.xyz'
+import { getPollarNetwork } from '../config'
+import { resolvePollarServerApiBaseUrl } from '../server-api'
+import type { pollarClientSessionProofSchema } from './pollar-client-session.schema'
 
-export interface PollarClientSessionProof {
-	accessToken: string
-	pollarUserId: string
-	walletAddress: string | null
-	email: string | null
-	authProvider: string | null
-	network: string
-	profile?: {
-		firstName?: string | null
-		lastName?: string | null
-		avatar?: string | null
-	}
-}
+export type PollarClientSessionProof = z.infer<typeof pollarClientSessionProofSchema>
 
 export interface PollarVerifiedSession {
 	pollarUserId: string
@@ -48,9 +38,12 @@ interface PollarVerifiedTokenContent {
 	wallet?: {
 		address?: string
 		network?: string
-		provider?: string | null
-	}
+	} | null
 	profile?: {
+		email?: string | null
+		firstName?: string | null
+		lastName?: string | null
+		// Older Server API versions used the SDK's snake_case profile fields.
 		mail?: string | null
 		first_name?: string | null
 		last_name?: string | null
@@ -59,23 +52,14 @@ interface PollarVerifiedTokenContent {
 	authProvider?: string | null
 }
 
-interface PollarAccessTokenPayload {
-	sub: string
-	applicationId?: string
-	type?: string
-	exp: number
-	email?: string
-	network?: string
-	wallet?: PollarVerifiedTokenContent['wallet']
-	profile?: PollarVerifiedTokenContent['profile']
-	authProvider?: string | null
-}
-
 const getPollarServerConfig = () => {
-	const config = appEnvConfig('web')
+	const { pollar } = appEnvConfig('web').externalApis
+	const baseUrl = resolvePollarServerApiBaseUrl(pollar.apiBaseUrl)
 	return {
-		secretKey: config.externalApis.pollar.secretKey,
-		managementBaseUrl: config.externalApis.pollar.apiBaseUrl || POLLAR_API_DEFAULT,
+		secretKey: pollar.secretKey.trim(),
+		baseUrl,
+		// External user registration is only available in v1.
+		managementBaseUrl: baseUrl.replace(/\/v\d+$/i, ''),
 	}
 }
 
@@ -102,19 +86,15 @@ const mapTokenVerifyError = (code: string | undefined, status: number): string =
 	}
 }
 
-/**
- * Preferred path: POST /v1/tokens/verify on the Pollar Server API.
- * Returns null when the route is not deployed yet (observed 404 on api.pollar.xyz).
- */
 const verifyTokenWithPollarApi = async (
 	accessToken: string,
-): Promise<PollarVerifiedTokenContent | null> => {
-	const { secretKey, managementBaseUrl } = getPollarServerConfig()
+): Promise<PollarVerifiedTokenContent> => {
+	const { secretKey, baseUrl } = getPollarServerConfig()
 	if (!secretKey) {
 		throw new Error('POLLAR_SECRET_KEY is not configured')
 	}
 
-	const response = await fetch(`${managementBaseUrl}/v1/tokens/verify`, {
+	const response = await fetch(`${baseUrl}/tokens/verify`, {
 		method: 'POST',
 		headers: {
 			'x-pollar-api-key': secretKey,
@@ -125,13 +105,6 @@ const verifyTokenWithPollarApi = async (
 	})
 
 	const text = await response.text()
-
-	if (response.status === 404) {
-		logger.warn(
-			'[Pollar] POST /v1/tokens/verify is unavailable (404). Falling back to SDK JWT claim validation.',
-		)
-		return null
-	}
 
 	const payload = parsePollarJson<PollarApiEnvelope<PollarVerifiedTokenContent>>(text)
 
@@ -145,55 +118,6 @@ const verifyTokenWithPollarApi = async (
 	}
 
 	return payload.content
-}
-
-const verifyPollarJwtWithSecret = (accessToken: string): PollarAccessTokenPayload | null => {
-	const { secretKey } = getPollarServerConfig()
-	if (!secretKey) {
-		return null
-	}
-
-	try {
-		const payload = jwt.verify(accessToken, secretKey, {
-			algorithms: ['HS256'],
-		}) as PollarAccessTokenPayload
-
-		if (!payload.sub) {
-			return null
-		}
-
-		if (payload.type && payload.type !== 'sdk') {
-			return null
-		}
-
-		return payload
-	} catch {
-		return null
-	}
-}
-
-const resolveVerifiedTokenContent = async (
-	accessToken: string,
-): Promise<PollarVerifiedTokenContent> => {
-	const fromApi = await verifyTokenWithPollarApi(accessToken)
-	if (fromApi) {
-		return fromApi
-	}
-
-	const fromSecret = verifyPollarJwtWithSecret(accessToken)
-	if (fromSecret) {
-		return {
-			userId: fromSecret.sub,
-			applicationId: fromSecret.applicationId,
-			expiresAt: fromSecret.exp,
-			network: fromSecret.network,
-			wallet: fromSecret.wallet,
-			profile: fromSecret.profile ?? (fromSecret.email ? { mail: fromSecret.email } : undefined),
-			authProvider: fromSecret.authProvider,
-		}
-	}
-
-	throw new Error('Pollar access token could not be verified')
 }
 
 const normalizeExpiresAt = (expiresAt: string | number | undefined): string | null => {
@@ -219,29 +143,25 @@ export const resolveVerifiedPollarWalletAddress = (
 		throw new Error('Pollar session does not include a valid G-address wallet')
 	}
 
-	if (
-		proofAddress &&
-		walletAddress &&
-		proofAddress !== walletAddress
-	) {
+	if (proofAddress && walletAddress && proofAddress !== walletAddress) {
 		throw new Error('Pollar wallet address mismatch')
 	}
 
 	return walletAddress
 }
 
-/**
- * Verifies a Pollar SDK session:
- * - Prefer POST /v1/tokens/verify when available
- * - Else validate SDK JWT claims from a verified browser session proof
- */
 export const verifyPollarAccessToken = async (
 	proof: PollarClientSessionProof,
 ): Promise<PollarVerifiedSession> => {
-	const verified = await resolveVerifiedTokenContent(proof.accessToken)
+	const verified = await verifyTokenWithPollarApi(proof.accessToken)
 
-	if (proof.pollarUserId && proof.pollarUserId !== verified.userId) {
+	if (!verified.userId || proof.pollarUserId !== verified.userId) {
 		throw new Error('Pollar user id mismatch')
+	}
+
+	const network = verified.network ?? verified.wallet?.network
+	if (network !== getPollarNetwork() || network !== proof.network) {
+		throw new Error('Pollar network does not match this application')
 	}
 
 	const walletAddress = resolveVerifiedPollarWalletAddress(
@@ -249,7 +169,7 @@ export const verifyPollarAccessToken = async (
 		proof.walletAddress,
 	)
 
-	const email = verified.profile?.mail?.trim().toLowerCase() || null
+	const email = (verified.profile?.email ?? verified.profile?.mail)?.trim().toLowerCase()
 
 	if (!email) {
 		throw new Error('Verified Pollar account must include an email to link with KindFi')
@@ -264,11 +184,11 @@ export const verifyPollarAccessToken = async (
 		email,
 		walletAddress,
 		authProvider: verified.authProvider ?? null,
-		network: verified.network ?? verified.wallet?.network ?? proof.network ?? 'testnet',
+		network,
 		expiresAt: normalizeExpiresAt(verified.expiresAt),
 		profile: {
-			firstName: verified.profile?.first_name ?? null,
-			lastName: verified.profile?.last_name ?? null,
+			firstName: verified.profile?.firstName ?? verified.profile?.first_name ?? null,
+			lastName: verified.profile?.lastName ?? verified.profile?.last_name ?? null,
 			avatar: verified.profile?.avatar ?? null,
 		},
 	}

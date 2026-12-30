@@ -42,7 +42,6 @@ export async function POST(req: NextRequest) {
 		return NextResponse.json({
 			success: true,
 			userId: linked.userId,
-			email: linked.email,
 			walletAddress: linked.walletAddress,
 			isNewUser: linked.isNewUser,
 			onboardingProvider: linked.onboardingProvider,

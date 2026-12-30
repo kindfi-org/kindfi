@@ -7,8 +7,9 @@ import { ProfileDashboardV2 } from '~/components/sections/profile/dashboard/prof
 import { ProfileDashboard } from '~/components/sections/profile/profile-dashboard'
 import { nextAuthOption } from '~/lib/auth/auth-options'
 import { getCanonicalKycStatusForUser } from '~/lib/kyc/session-service'
-import { requireCompletedOnboarding } from '~/lib/onboarding/guard'
+import { ONBOARDING_PATH } from '~/lib/onboarding/guard'
 import { type AccountProfileRow, loadAccountProfile } from '~/lib/onboarding/load-account-profile'
+import { hasProfileRole } from '~/lib/onboarding/state'
 import { resolveSmartAccountAddress } from '~/lib/utils/wallet-address'
 
 /** Set NEXT_PUBLIC_DASHBOARD_V2=true in .env to enable the new dashboard layout. */
@@ -60,17 +61,18 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
 		redirect('/sign-in?callbackUrl=/profile')
 	}
 
-	await requireCompletedOnboarding('/profile')
-
-	const params = await searchParams
-	const kycCallback = params.kyc === 'completed' && Boolean(params.verificationSessionId)
-	const kycCompleted = (await getCanonicalKycStatusForUser(session.user.id)) === 'approved'
-
 	const loadedProfile = await loadAccountProfile(session.user.id)
 	if (!loadedProfile) {
 		logger.error('ProfilePage could not load profile for authenticated user', session.user.id)
 	}
 	const profileData = loadedProfile ?? profileFromSession(session.user)
+	if (!hasProfileRole(profileData.role)) {
+		redirect(ONBOARDING_PATH)
+	}
+
+	const params = await searchParams
+	const kycCallback = params.kyc === 'completed' && Boolean(params.verificationSessionId)
+	const kycCompleted = (await getCanonicalKycStatusForUser(session.user.id)) === 'approved'
 
 	const userPayload = {
 		id: session.user.id,

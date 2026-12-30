@@ -1,5 +1,6 @@
 import type { TypedSupabaseClient } from '@packages/lib/types'
-import type { CommentData, UserData } from '../types/project'
+import type { Tables } from '@services/supabase'
+import type { CommentData } from '../types/project'
 
 export async function fetchQuestions(
 	client: TypedSupabaseClient,
@@ -7,25 +8,14 @@ export async function fetchQuestions(
 ): Promise<CommentData[]> {
 	const { data, error } = await client
 		.from('comments')
-		.select(
-			`*, author:profiles (id, full_name, image_url, email), project_members (role, project_id, profile_id)`,
-		) // eslint-disable-line max-len
+		.select('*')
 		.eq('project_id', projectId)
 		.eq('type', 'question')
 		.is('parent_comment_id', null)
 		.order('created_at', { ascending: false })
 
 	if (error) throw error
-
-	if (!data || !data.length) return []
-
-	return data.map((item) => ({
-		...item,
-		created_at: item.created_at || new Date().toISOString(),
-		author: item.author_id?.includes('-')
-			? { id: item.author_id, full_name: 'Guest User', is_team_member: false }
-			: undefined,
-	})) as CommentData[]
+	return attachAuthors(client, data)
 }
 
 export async function fetchChildComments(
@@ -40,37 +30,29 @@ export async function fetchChildComments(
 		.order('created_at', { ascending: true })
 
 	if (error) throw error
-	if (!data || data.length === 0) return []
+	return attachAuthors(client, data)
+}
 
-	const authorIds = [...new Set(data.map((i) => i.author_id))]
-	const { data: authors, error: authorsError } = await client
+async function attachAuthors(
+	client: TypedSupabaseClient,
+	data: Tables<'comments'>[],
+): Promise<CommentData[]> {
+	if (!data.length) return []
+
+	const authorIds = [...new Set(data.map((comment) => comment.author_id))]
+	const { data: authors, error } = await client
 		.from('profiles')
-		.select('*')
+		.select('id, display_name, image_url, role')
 		.in('id', authorIds)
 
-	if (authorsError || !authors) {
-		return data.map((item) => ({
-			...item,
-			created_at: item.created_at || new Date().toISOString(),
-			author: null,
-		})) as unknown as CommentData[]
-	}
-
-	const authorsMap = authors.reduce(
-		(acc: Record<string, UserData>, author) => {
-			if (author) {
-				acc[author.id] = author
-			}
-			return acc
-		},
-		{} as Record<string, UserData>,
-	)
+	if (error) throw error
+	const authorsMap = new Map(authors.map((author) => [author.id, author]))
 
 	return data.map((comment) => ({
 		...comment,
 		created_at: comment.created_at || new Date().toISOString(),
 		author:
-			authorsMap[comment.author_id] ||
+			authorsMap.get(comment.author_id) ||
 			(comment.author_id?.includes('-')
 				? {
 						id: comment.author_id,

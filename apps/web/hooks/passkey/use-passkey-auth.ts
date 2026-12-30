@@ -28,7 +28,7 @@ const isUserCancelledAuth = (message: string): boolean =>
 	message.includes('Operation cancelled or not allowed')
 
 /**
- * Production passkey authentication hook (WebAuthn + NextAuth).
+ * Legacy passkey authentication hook (WebAuthn + NextAuth).
  * Smart Account C-address deployment is optional and controlled by feature flag.
  */
 export const usePasskeyAuth = (identifier: string) => {
@@ -105,7 +105,6 @@ export const usePasskeyAuth = (identifier: string) => {
 			if (verificationJSON.userId) {
 				const sessionResult = await createSessionAction({
 					userId: verificationJSON.userId,
-					email: identifier,
 				})
 
 				if (!sessionResult.success) {

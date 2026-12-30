@@ -2,15 +2,15 @@ import { db, eq, profiles } from '@packages/drizzle'
 import { supabase as supabaseServiceRole } from '@packages/lib/supabase'
 import { logger } from '@/lib/logger'
 import {
-	activatePollarWallet,
-	type PollarVerifiedSession,
-	registerPollarExternalUser,
-} from './verify-pollar-token'
-import {
 	getPollarWalletProfileFields,
 	getPollarWalletProfileInsertFields,
 	resolvePollarWalletAddress,
 } from './profile-wallet-fields'
+import {
+	activatePollarWallet,
+	type PollarVerifiedSession,
+	registerPollarExternalUser,
+} from './verify-pollar-token'
 
 export interface LinkedPollarProfile {
 	userId: string
@@ -73,41 +73,40 @@ const updateProfileWithPollar = async (input: {
 	email?: string | null
 	displayName?: string | null
 	imageUrl?: string | null
-	linkLegacy: boolean
 }): Promise<{ walletAddress: string | null; email: string | null }> => {
 	const existing = await db
 		.select({
 			pollarWalletAddress: profiles.pollarWalletAddress,
 			externalWalletAddress: profiles.externalWalletAddress,
 			email: profiles.email,
+			displayName: profiles.displayName,
+			imageUrl: profiles.imageUrl,
 		})
 		.from(profiles)
 		.where(eq(profiles.id, input.userId))
 		.limit(1)
+
+	const profile = existing[0]
+	if (!profile) throw new Error('KindFi profile not found for Pollar linking')
 
 	await db
 		.update(profiles)
 		.set({
 			onboardingProvider: 'pollar',
 			pollarUserId: input.pollarUserId,
-			...getPollarWalletProfileFields(
-				input.walletAddress,
-				existing[0]?.externalWalletAddress ?? null,
-			),
-			email: input.linkLegacy ? undefined : (input.email ?? undefined),
-			displayName: input.displayName ?? undefined,
-			imageUrl: input.imageUrl ?? undefined,
+			...getPollarWalletProfileFields(input.walletAddress, profile.externalWalletAddress),
+			// Only seed missing values. A linked identity can use a different email,
+			// and a returning user may already have customized their KindFi profile.
+			email: profile.email ? undefined : (input.email ?? undefined),
+			displayName: profile.displayName?.trim() ? undefined : (input.displayName ?? undefined),
+			imageUrl: profile.imageUrl ? undefined : (input.imageUrl ?? undefined),
 			updatedAt: new Date().toISOString(),
-			...(input.linkLegacy ? {} : {}),
 		})
 		.where(eq(profiles.id, input.userId))
 
 	return {
-		walletAddress: resolvePollarWalletAddress(
-			input.walletAddress,
-			existing[0]?.pollarWalletAddress ?? null,
-		),
-		email: (input.linkLegacy ? existing[0]?.email : input.email) ?? null,
+		walletAddress: resolvePollarWalletAddress(input.walletAddress, profile.pollarWalletAddress),
+		email: profile.email || input.email || null,
 	}
 }
 
@@ -158,7 +157,6 @@ export const linkPollarUserToKindFi = async (
 			email,
 			displayName,
 			imageUrl: verified.profile?.avatar ?? null,
-			linkLegacy: true,
 		})
 
 		await registerPollarExternalUser({
@@ -180,12 +178,7 @@ export const linkPollarUserToKindFi = async (
 
 	// Existing Pollar user
 	const existingByPollar = await db
-		.select({
-			id: profiles.id,
-			email: profiles.email,
-			onboardingProvider: profiles.onboardingProvider,
-			pollarWalletAddress: profiles.pollarWalletAddress,
-		})
+		.select({ id: profiles.id })
 		.from(profiles)
 		.where(eq(profiles.pollarUserId, verified.pollarUserId))
 		.limit(1)
@@ -199,15 +192,14 @@ export const linkPollarUserToKindFi = async (
 			email,
 			displayName,
 			imageUrl: verified.profile?.avatar ?? null,
-			linkLegacy: false,
 		})
 
 		return {
 			userId: row.id,
-			email: row.email ?? email,
+			email: updatedProfile.email ?? email,
 			walletAddress: updatedProfile.walletAddress,
 			isNewUser: false,
-			onboardingProvider: row.onboardingProvider === 'pollar' ? 'pollar' : 'legacy_passkey',
+			onboardingProvider: 'pollar',
 		}
 	}
 
@@ -235,7 +227,6 @@ export const linkPollarUserToKindFi = async (
 			email,
 			displayName,
 			imageUrl: verified.profile?.avatar ?? null,
-			linkLegacy: true,
 		})
 
 		await registerPollarExternalUser({

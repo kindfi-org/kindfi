@@ -13,6 +13,7 @@ import { RateLimiter } from '~/lib/auth/rate-limiter'
 import type { getAuthenticatedSession } from '~/lib/auth/server-action-auth'
 import { evaluateCountryRiskAuthorization } from '~/lib/compliance/authorization-service'
 import { authorizeFinancialAction } from '~/lib/kyc/authorization-service'
+import { resolvePollarServerApiBaseUrl } from '~/lib/pollar/server-api'
 import {
 	CAMPAIGN_COMPLETE_DONATION_MESSAGE,
 	isProjectAcceptingDonations,
@@ -23,9 +24,9 @@ import {
 import { getEscrowBalance } from '~/lib/services/escrow-balance.service'
 import { resolveDisplayRaisedAmount } from '~/lib/utils/projects/project-funding'
 
+export { POLLAR_SERVER_API_DEFAULT_URL, resolvePollarServerApiBaseUrl } from './server-api'
+
 export const MAX_DONATION_ACTIVATION_AMOUNT = 1_000_000
-export const POLLAR_SERVER_API_DEFAULT_URL = 'https://server.api.pollar.xyz/v3'
-const LEGACY_POLLAR_API_URL = 'https://api.pollar.xyz'
 const DEFAULT_PROVIDER_TIMEOUT_MS = 10_000
 const DEFAULT_LOCK_TTL_SECONDS = 30
 const ACTIVATION_LOCK_KEY_PREFIX = 'pollar:wallet_activation_lock:'
@@ -399,29 +400,6 @@ export const createRedisActivationLockStore = (
 
 const defaultInFlightActivations = new Map<string, Promise<DonationWalletActivationResult>>()
 const defaultLockStore = createRedisActivationLockStore()
-
-/**
- * Resolves the Pollar Server API base URL.
- * Prefers `https://server.api.pollar.xyz/v3` when `POLLAR_API_BASE_URL` is unset
- * or points to the legacy `https://api.pollar.xyz` origin.
- */
-export function resolvePollarServerApiBaseUrl(configuredBaseUrl?: string): string {
-	const raw = configuredBaseUrl?.trim()
-	if (!raw) {
-		return POLLAR_SERVER_API_DEFAULT_URL
-	}
-
-	const normalized = raw.replace(/\/+$/, '')
-	if (normalized === LEGACY_POLLAR_API_URL) {
-		return POLLAR_SERVER_API_DEFAULT_URL
-	}
-
-	if (/\/v\d+$/i.test(normalized)) {
-		return normalized
-	}
-
-	return `${normalized}/v3`
-}
 
 function getPollarServerSettings(): { secretKey: string; baseUrl: string } {
 	try {

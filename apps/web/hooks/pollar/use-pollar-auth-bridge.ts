@@ -135,11 +135,10 @@ export const usePollarAuthBridge = () => {
 					throw new Error(err.error ?? 'Failed to link Pollar account')
 				}
 
-				const { userId, email } = await callbackRes.json()
+				const { userId } = await callbackRes.json()
 
 				const sessionResult = await createSessionAction({
 					userId,
-					email,
 					callbackUrl: resolvePostLoginHref(),
 				})
 				if (!sessionResult.success) {
@@ -151,8 +150,8 @@ export const usePollarAuthBridge = () => {
 					pollarSessionJson: JSON.stringify(sessionProof),
 				})
 
-				if (signInResult?.error) {
-					throw new Error(signInResult.error)
+				if (!signInResult?.ok || signInResult.error) {
+					throw new Error(signInResult?.error ?? 'Failed to create authentication session')
 				}
 
 				setBridgedPollarUserId(sessionProof.pollarUserId)

@@ -7,6 +7,7 @@ import type { AuthError } from '@supabase/supabase-js'
 import { revalidatePath } from 'next/cache'
 import { validateCsrfToken } from '~/app/actions/csrf'
 import { AuthErrorHandler } from '~/lib/auth/error-handler'
+import { isPasskeyAuthEnabled } from '~/lib/auth/passkey-availability'
 import { enforceRateLimit, RateLimitExceededError } from '~/lib/auth/rate-limit'
 import { sendSignupVerificationOtp } from '~/lib/auth/signup-otp.service'
 import { Logger } from '~/lib/logger'
@@ -15,6 +16,11 @@ import type { AuthResponse } from '~/lib/types/auth'
 
 const logger = new Logger()
 const errorHandler = new AuthErrorHandler(logger)
+const legacySignupDisabled: AuthResponse = {
+	success: false,
+	message: 'Use Pollar to sign up.',
+	redirect: '/sign-up',
+}
 
 async function resolveSignUpEmail(
 	formData: FormData,
@@ -48,7 +54,7 @@ async function resolveSignUpEmail(
 async function ensureEmailAvailableForSignUp(email: string): Promise<AuthResponse | null> {
 	const { data: existingUser } = await supabaseServiceRole
 		.from('profiles')
-		.select('id, email')
+		.select('id')
 		.eq('email', email)
 		.maybeSingle()
 
@@ -64,6 +70,8 @@ async function ensureEmailAvailableForSignUp(email: string): Promise<AuthRespons
 }
 
 export async function signUpAction(formData: FormData): Promise<AuthResponse> {
+	if (!isPasskeyAuthEnabled()) return legacySignupDisabled
+
 	const appConfig: AppEnvInterface = appEnvConfig('web')
 	const resolved = await resolveSignUpEmail(formData)
 	if (!resolved.ok) return resolved.response
@@ -116,6 +124,8 @@ export async function signUpAction(formData: FormData): Promise<AuthResponse> {
 }
 
 export async function resendSignUpOtpAction(emailInput: string): Promise<AuthResponse> {
+	if (!isPasskeyAuthEnabled()) return legacySignupDisabled
+
 	const parsed = signUpInputSchema.safeParse({ email: emailInput })
 	if (!parsed.success) {
 		return {

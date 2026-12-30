@@ -99,7 +99,6 @@ export const usePasskeyAuthentication = (
 			// Create session after successful passkey verification
 			const sessionResult = await createSessionAction({
 				userId,
-				email: identifier, // identifier should be the email
 			})
 
 			if (!sessionResult.success) {
