@@ -19,7 +19,8 @@ describe('wallet-optional Pollar server bridge', () => {
 	test('accepts a verified walletless proof for login and explicit account linking', () => {
 		expect(pollarClientSessionProofSchema.parse(walletlessProof)).toMatchObject(walletlessProof)
 		expect(
-			pollarClientSessionProofSchema.parse({ ...walletlessProof, walletAddress: null }).walletAddress,
+			pollarClientSessionProofSchema.parse({ ...walletlessProof, walletAddress: null })
+				.walletAddress,
 		).toBeNull()
 	})
 

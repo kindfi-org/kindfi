@@ -6,9 +6,7 @@ export const getPollarWalletProfileFields = (
 	walletAddress
 		? {
 				pollarWalletAddress: walletAddress,
-				...(existingExternalWalletAddress
-					? {}
-					: { externalWalletAddress: walletAddress }),
+				...(existingExternalWalletAddress ? {} : { externalWalletAddress: walletAddress }),
 			}
 		: {}
 
